@@ -1,0 +1,2105 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>投影片產生器（歌詞 ＋ 聖經經文 PPT，信望愛和合本＋英文 BSB＋自動拆頁）</title>
+  <style>
+    :root {
+      --bg-color: #FDFBF7;
+      --card-bg: #FFFFFF;
+      --border-outer: #E8DDCB;
+      --border-card: #C5A880;
+      --text-color: #4E342E;
+      --accent-color: #C5A880;
+      --muted-color: #7A7167;
+      --font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif;
+      --font-size: 75pt;
+      --align-h: center;
+      --align-v: center;
+      --line-height: 1.25;
+      --line-gap: 0.28em;
+      --offset-top-cm: 0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-family);
+    }
+
+    body {
+      background-color: #F4EFE6;
+      color: #3A3531;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 頂部標題列 */
+    header {
+      background: #FFFFFF;
+      border-bottom: 1px solid #E8DDCB;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      z-index: 20;
+      gap: 12px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    header h1 {
+      font-size: 14pt;
+      color: #4E342E;
+      font-weight: bold;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    /* 模式切換分頁 */
+    .mode-tabs {
+      display: flex;
+      background: #F4EFE6;
+      border: 1px solid #E8DDCB;
+      border-radius: 6px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .mode-tab {
+      border: none;
+      background: transparent;
+      color: #6D5D53;
+      font-size: 10.5pt;
+      font-weight: bold;
+      padding: 5px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .mode-tab.active {
+      background: #4E342E;
+      color: #FFFFFF;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      background: #FDFBF7;
+      border: 1px solid #C5A880;
+      color: #4E342E;
+      font-size: 10.5pt;
+      padding: 6px 13px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: #C5A880;
+      color: #FFFFFF;
+    }
+
+    .btn-primary {
+      background: #4E342E;
+      border-color: #4E342E;
+      color: #FFFFFF;
+      font-weight: bold;
+      padding: 6px 18px;
+    }
+
+    .btn-primary:hover {
+      background: #3A2520;
+      border-color: #3A2520;
+    }
+
+    .btn-search {
+      background: #5D4037;
+      border-color: #5D4037;
+      color: #FFFFFF;
+      font-weight: bold;
+      width: 100%;
+      margin-top: 6px;
+      padding: 7px 12px;
+    }
+
+    .btn-search:hover {
+      background: #3E2723;
+      border-color: #3E2723;
+    }
+
+    .btn-search:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-link-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .btn-link-row .btn {
+      flex: 1;
+      font-size: 9.5pt;
+      padding: 5px 6px;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    /* 主工作區 */
+    .workspace {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* 左側控制面板 */
+    .sidebar {
+      width: 420px;
+      min-width: 340px;
+      background: #FFFFFF;
+      border-right: 1px solid #E8DDCB;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    .panel-section {
+      border: 1px solid #E8DDCB;
+      border-radius: 6px;
+      padding: 12px;
+      background: #FDFBF7;
+    }
+
+    .panel-section h2 {
+      font-size: 11pt;
+      color: #4E342E;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed #E8DDCB;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field label {
+      display: block;
+      font-size: 10pt;
+      color: #6D5D53;
+      margin-bottom: 4px;
+      font-weight: bold;
+    }
+
+    .field input[type="text"],
+    .field input[type="number"],
+    .field select,
+    .field textarea {
+      width: 100%;
+      padding: 6px 9px;
+      border: 1px solid #C5A880;
+      border-radius: 4px;
+      background: #FFFFFF;
+      color: #3A3531;
+      font-size: 10.5pt;
+    }
+
+    .field textarea {
+      min-height: 150px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .field textarea.short-ta {
+      min-height: 78px;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .inline-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .inline-ctrl button {
+      padding: 5px 10px;
+      border: 1px solid #C5A880;
+      background: #FFFFFF;
+      color: #4E342E;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 10.5pt;
+    }
+
+    .inline-ctrl button:hover {
+      background: #C5A880;
+      color: #FFFFFF;
+    }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .color-row input[type="color"] {
+      width: 36px;
+      height: 30px;
+      border: 1px solid #C5A880;
+      border-radius: 4px;
+      cursor: pointer;
+      background: none;
+      padding: 1px;
+    }
+
+    .swatch-group {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .swatch {
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.2);
+      cursor: pointer;
+    }
+
+    .preset-hint {
+      font-size: 9.2pt;
+      color: #7A7167;
+      margin-top: 5px;
+      line-height: 1.4;
+    }
+
+    .status-msg {
+      font-size: 9.5pt;
+      margin-top: 6px;
+      padding: 6px 8px;
+      border-radius: 4px;
+      display: none;
+      line-height: 1.4;
+    }
+
+    .status-msg.info { display: block; background: #EFEBE9; color: #4E342E; border: 1px solid #D7CCC8; }
+    .status-msg.success { display: block; background: #E8F5E9; color: #2E7D32; border: 1px solid #A5D6A7; }
+    .status-msg.error { display: block; background: #FFF3E0; color: #E65100; border: 1px solid #FFCC80; }
+
+    /* 主題快捷按鈕網格 */
+    .theme-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .theme-chip {
+      padding: 7px 8px;
+      border-radius: 5px;
+      border: 1.5px solid #D7CCC8;
+      background: #FFFFFF;
+      color: #3A3531;
+      font-size: 9.5pt;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s ease;
+      font-weight: bold;
+    }
+
+    .theme-chip:hover {
+      border-color: #8D6E63;
+      transform: translateY(-1px);
+    }
+
+    .theme-chip.active {
+      border-color: #4E342E;
+      box-shadow: 0 0 0 2px rgba(78, 52, 46, 0.2);
+    }
+
+    .theme-chip.t-wedding { background: #FDFBF7; color: #4E342E; border-color: #C5A880; }
+    .theme-chip.t-church { background: #000000; color: #FFFFFF; border-color: #444444; }
+    .theme-chip.t-memorial { background: #1E242B; color: #E2E6EA; border-color: #6B7785; }
+    .theme-chip.t-festive { background: #7B1113; color: #F9E3A6; border-color: #D4AF37; }
+    .theme-chip.t-christmas { background: #133A2A; color: #F9F5EB; border-color: #C9A96E; }
+    .theme-chip.t-minimal { background: #FFFFFF; color: #222222; border-color: #CCCCCC; }
+
+    /* 經文清單項目 */
+    .verse-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 180px;
+      overflow-y: auto;
+      margin-top: 8px;
+      margin-bottom: 8px;
+    }
+
+    .verse-item {
+      border: 1px solid #E8DDCB;
+      border-radius: 4px;
+      padding: 6px 8px;
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: pointer;
+      font-size: 9.5pt;
+    }
+
+    .verse-item.active {
+      border-color: #4E342E;
+      background: #F4EFE6;
+      font-weight: bold;
+    }
+
+    .verse-item-title {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #4E342E;
+    }
+
+    .verse-item-btns {
+      display: flex;
+      gap: 3px;
+    }
+
+    .mini-btn {
+      border: 1px solid #D7CCC8;
+      background: #FDFBF7;
+      color: #4E342E;
+      font-size: 9pt;
+      padding: 2px 6px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover {
+      background: #E8DDCB;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* 右側預覽區 */
+    .preview-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stage-wrapper {
+      width: 100%;
+      max-width: 1080px;
+      aspect-ratio: 16 / 9;
+      position: relative;
+      box-shadow: 0 12px 36px rgba(78, 52, 46, 0.16);
+      background: var(--bg-color);
+    }
+
+    .stage-viewport {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide-canvas {
+      width: 1280px;
+      height: 720px;
+      background-color: var(--bg-color);
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: top left;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .outer-frame {
+      width: 100%;
+      height: 100%;
+      border: 2px solid var(--border-outer);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 24px;
+    }
+
+    .card {
+      width: 100%;
+      height: 100%;
+      background-color: var(--card-bg);
+      border: 1.5px solid var(--border-card);
+      padding: 36px 52px;
+      display: flex;
+      flex-direction: column;
+      justify-content: var(--align-v);
+      align-items: stretch;
+      text-align: var(--align-h);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide-canvas.no-frame { padding: 0; }
+    .slide-canvas.no-frame .outer-frame { padding: 0; border-color: transparent; }
+    .slide-canvas.no-frame .card { border-color: transparent; background: transparent; padding: 0 48px; }
+
+    #slideContent {
+      padding-top: calc(var(--offset-top-cm) * 37.79527559px);
+    }
+
+    /* 歌詞模式文字 */
+    .main-text {
+      font-size: var(--font-size);
+      color: var(--text-color);
+      font-weight: bold;
+      line-height: var(--line-height);
+      word-break: keep-all;
+    }
+
+    .title-text { margin-bottom: 0.25em; }
+    .subtitle { font-size: 28pt; color: var(--accent-color); letter-spacing: 0.1em; font-weight: normal; }
+    .line-1 { margin-bottom: var(--line-gap); }
+
+    /* 經文模式文字 */
+    .v-ref {
+      font-size: var(--font-size);
+      font-weight: bold;
+      color: var(--accent-color);
+      margin-bottom: 0.3em;
+      letter-spacing: 0.05em;
+      line-height: 1.25;
+    }
+
+    .v-text-zh {
+      font-size: var(--font-size);
+      color: var(--text-color);
+      line-height: var(--line-height);
+      margin-bottom: 0.55em;
+    }
+
+    .v-divider {
+      font-size: var(--font-size);
+      color: var(--border-outer);
+      margin-bottom: 0.5em;
+      letter-spacing: 0.12em;
+    }
+
+    .v-text-en {
+      font-size: var(--font-size);
+      color: var(--muted-color);
+      line-height: var(--line-height);
+    }
+
+    .slide-num {
+      position: absolute;
+      bottom: 14px;
+      right: 24px;
+      font-size: 14pt;
+      color: var(--accent-color);
+    }
+
+    /* 預覽控制列 */
+    .preview-controls {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #FFFFFF;
+      border: 1px solid #E8DDCB;
+      padding: 8px 18px;
+      border-radius: 30px;
+      box-shadow: 0 4px 12px rgba(78, 52, 46, 0.08);
+    }
+
+    .page-indicator {
+      font-size: 11.5pt;
+      color: #4E342E;
+      min-width: 82px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    /* 全螢幕投影模式 */
+    body.fullscreen-mode header,
+    body.fullscreen-mode .sidebar { display: none; }
+    body.fullscreen-mode .preview-area { padding: 0; background: var(--bg-color); }
+    body.fullscreen-mode .stage-wrapper { max-width: 100vw; max-height: 100vh; box-shadow: none; }
+    body.fullscreen-mode .preview-controls { position: fixed; bottom: 16px; opacity: 0.2; transition: opacity 0.25s ease; }
+    body.fullscreen-mode .preview-controls:hover { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <h1>♪ 投影片產生器</h1>
+      <div class="mode-tabs" role="tablist">
+        <button type="button" class="mode-tab active" id="tabLyrics" onclick="switchMode('lyrics')">♪ 歌詞投影片</button>
+        <button type="button" class="mode-tab" id="tabScripture" onclick="switchMode('scripture')">✦ 聖經經文 PPT</button>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn" onclick="resetCurrentMode()">重設預設值</button>
+      <button type="button" class="btn" onclick="toggleFullscreen()" id="btnFs">全螢幕投影</button>
+      <button type="button" class="btn btn-primary" onclick="exportPPT()">一鍵生成 PPT</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- 左側控制面板 -->
+    <aside class="sidebar">
+      <!-- 模式 1：歌詞內容面板 -->
+      <div class="panel-section" id="panelLyrics">
+        <h2>
+          <span>1. 歌名與歌詞內容</span>
+          <select id="presetSelect" style="width:auto; padding:2px 6px; font-size:9.5pt;" onchange="loadLyricPreset(this.value)">
+            <option value="">-- 載入範本 --</option>
+            <option value="woyuanyi">王菲 - 我願意</option>
+            <option value="shuangren">王識賢 - 雙人枕頭</option>
+          </select>
+        </h2>
+        <div class="row-2 field">
+          <div>
+            <label for="songTitle">歌名（第 1 頁）</label>
+            <input type="text" id="songTitle" placeholder="輸入歌名，例如：我願意" oninput="onLyricChange()" />
+          </div>
+          <div>
+            <label for="songArtist">演唱者（選填，有助精準搜尋）</label>
+            <input type="text" id="songArtist" placeholder="例如：王菲" oninput="onLyricChange()" />
+          </div>
+        </div>
+        <div class="field">
+          <button type="button" class="btn btn-search" id="btnFetchLyrics" onclick="fetchLyricsOnline()">🔍 上網搜尋歌詞並自動帶入</button>
+          <div class="status-msg" id="searchStatus"></div>
+        </div>
+        <div class="field">
+          <label for="lyricsInput">歌詞（每行一句，自動每 2 行分 1 頁）</label>
+          <textarea id="lyricsInput" placeholder="請在此貼上或編輯歌詞，一行一句..." oninput="onLyricChange()"></textarea>
+          <div class="preset-hint" id="lyricStats">共 0 頁（歌名 1 頁 ＋ 歌詞 0 頁）</div>
+        </div>
+      </div>
+
+      <!-- 模式 2：聖經經文內容面板 -->
+      <div class="panel-section hidden" id="panelScripture">
+        <h2>
+          <span>1. 經文查詢與清單</span>
+          <button type="button" class="mini-btn" onclick="addVerse()">＋ 新增一則</button>
+        </h2>
+        <div class="field">
+          <label for="bibleSearchInput">輸入經文出處（例如：約 3:16、太 19:6、林前 13:4-8）</label>
+          <input type="text" id="bibleSearchInput" placeholder="輸入書卷 章:節（如：詩篇 23:1-3）" onkeydown="if(event.key==='Enter') fetchBibleVerse()" />
+          <button type="button" class="btn btn-search" id="btnFetchBible" onclick="fetchBibleVerse()">🔍 查詢信望愛（和合本）＋ 英文 BSB</button>
+          <div class="btn-link-row">
+            <a class="btn" id="linkFhl" href="https://cb.fhl.net/#read" target="_blank" rel="noopener">開啟信望愛聖經</a>
+            <a class="btn" id="linkNiv" href="https://biblehub.com/bsb/" target="_blank" rel="noopener">開啟 BibleHub (BSB)</a>
+          </div>
+          <div class="status-msg" id="bibleSearchStatus"></div>
+        </div>
+        <div class="field">
+          <label style="display:flex; align-items:center; gap:6px; font-weight:normal; cursor:pointer;">
+            <input type="checkbox" id="includeEnglish" checked onchange="onScriptureOptionChange()" />
+            加上英文經文（上中文、下英文對照格式）
+          </label>
+        </div>
+        <div class="field" style="background:#FFFFFF; border:1px dashed #C5A880; border-radius:4px; padding:8px;">
+          <label style="margin-bottom:6px; color:#4E342E;">經文過長自動拆頁（同節中英文同頁）</label>
+          <div class="row-2" style="margin-bottom:6px;">
+            <div>
+              <select id="splitMode" onchange="onScriptureOptionChange()" style="font-size:9.5pt; padding:4px 6px;">
+                <option value="none">不自動拆頁</option>
+                <option value="verses">依「節數」拆頁</option>
+                <option value="chars">依「中文字數」拆頁</option>
+              </select>
+            </div>
+            <div class="inline-ctrl">
+              <span style="font-size:9.5pt; color:#6D5D53;">每頁</span>
+              <input type="number" id="splitLimit" value="2" min="1" max="500" onchange="onScriptureOptionChange()" style="width:62px; padding:4px 6px; font-size:9.5pt;" />
+              <span id="splitUnit" style="font-size:9.5pt; color:#6D5D53;">節</span>
+            </div>
+          </div>
+          <button type="button" class="mini-btn" style="width:100%; padding:4px 6px;" onclick="applyAutoSplitToCurrent()">套用拆頁至目前經文（預覽與匯出自動同步）</button>
+        </div>
+        <div class="verse-list" id="verseList"></div>
+        <div class="field">
+          <label for="vZhRef">中文出處（例如：馬太福音 19:6）</label>
+          <input type="text" id="vZhRef" oninput="onVerseEdit()" />
+        </div>
+        <div class="field">
+          <label for="vZhText">中文經文（和合本・新標點神版）</label>
+          <textarea class="short-ta" id="vZhText" oninput="onVerseEdit()"></textarea>
+        </div>
+        <div id="englishFields">
+          <div class="field">
+            <label for="vEnRef">英文出處（例如：Matthew 19:6 (BSB)）</label>
+            <input type="text" id="vEnRef" oninput="onVerseEdit()" />
+          </div>
+          <div class="field">
+            <label for="vEnText">英文經文（BSB）</label>
+            <textarea class="short-ta" id="vEnText" oninput="onVerseEdit()"></textarea>
+          </div>
+        </div>
+        <div class="preset-hint" id="scriptureStats">共 5 則經文（每則 1 頁）</div>
+      </div>
+
+      <!-- 共用面板：主題樣式 -->
+      <div class="panel-section">
+        <h2>2. 主題樣式快速切換</h2>
+        <div class="theme-grid">
+          <button type="button" class="theme-chip t-wedding" data-theme="wedding" onclick="applyTheme('wedding')">簡約婚禮金框白底</button>
+          <button type="button" class="theme-chip t-church" data-theme="church" onclick="applyTheme('church')">家教會（全黑標楷）</button>
+          <button type="button" class="theme-chip t-memorial" data-theme="memorial" onclick="applyTheme('memorial')">莊嚴追思（深灰藍）</button>
+          <button type="button" class="theme-chip t-festive" data-theme="festive" onclick="applyTheme('festive')">喜慶節日（緋紅金）</button>
+          <button type="button" class="theme-chip t-christmas" data-theme="christmas" onclick="applyTheme('christmas')">聖誕慶典（森林綠）</button>
+          <button type="button" class="theme-chip t-minimal" data-theme="minimal" onclick="applyTheme('minimal')">極簡純白無框</button>
+        </div>
+        <div class="field">
+          <label style="display:flex; align-items:center; gap:6px; font-weight:normal; cursor:pointer;">
+            <input type="checkbox" id="showFrame" checked onchange="onStyleChange()" />
+            顯示外框與內層卡片
+          </label>
+        </div>
+      </div>
+
+      <!-- 共用面板：字體與字號 -->
+      <div class="panel-section">
+        <h2>3. 字體與字號（自動記憶）</h2>
+        <div class="field">
+          <label for="fontFamily">字體</label>
+          <select id="fontFamily" onchange="onStyleChange()">
+            <option value="Microsoft JhengHei">微軟正黑體（Microsoft JhengHei）</option>
+            <option value="DFKai-SB">標楷體（DFKai-SB）</option>
+            <option value="PMingLiU">新細明體（PMingLiU）</option>
+          </select>
+        </div>
+        <div class="row-2 field">
+          <div>
+            <label for="fontSize">字號（pt）</label>
+            <div class="inline-ctrl">
+              <button type="button" onclick="adjustFontSize(-2)">A-</button>
+              <input type="number" id="fontSize" min="10" max="150" value="75" onchange="onStyleChange()" oninput="onStyleChange()" />
+              <button type="button" onclick="adjustFontSize(2)">A+</button>
+            </div>
+          </div>
+          <div>
+            <label for="lineHeight">多行行距</label>
+            <input type="number" id="lineHeight" step="0.05" min="0.7" max="2.5" value="1.25" onchange="onStyleChange()" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 共用面板：顏色微調 -->
+      <div class="panel-section">
+        <h2>4. 顏色微調（自動記憶）</h2>
+        <div class="row-2 field">
+          <div>
+            <label for="textColor">主字色</label>
+            <div class="color-row">
+              <input type="color" id="textColor" value="#4E342E" oninput="onStyleChange()" />
+              <input type="text" id="textColorHex" value="#4E342E" onchange="syncHex('textColor', this.value)" />
+            </div>
+            <div class="swatch-group">
+              <div class="swatch" style="background:#4E342E" title="可可棕 #4E342E" onclick="pickColor('textColor','#4E342E')"></div>
+              <div class="swatch" style="background:#FFFFFF" title="純白 #FFFFFF" onclick="pickColor('textColor','#FFFFFF')"></div>
+              <div class="swatch" style="background:#E2E6EA" title="柔銀白 #E2E6EA" onclick="pickColor('textColor','#E2E6EA')"></div>
+              <div class="swatch" style="background:#F9E3A6" title="暖金黃 #F9E3A6" onclick="pickColor('textColor','#F9E3A6')"></div>
+              <div class="swatch" style="background:#3A3531" title="暖炭灰 #3A3531" onclick="pickColor('textColor','#3A3531')"></div>
+            </div>
+          </div>
+          <div>
+            <label for="bgColor">背景色</label>
+            <div class="color-row">
+              <input type="color" id="bgColor" value="#FDFBF7" oninput="onStyleChange()" />
+              <input type="text" id="bgColorHex" value="#FDFBF7" onchange="syncHex('bgColor', this.value)" />
+            </div>
+            <div class="swatch-group">
+              <div class="swatch" style="background:#FDFBF7" title="象牙白 #FDFBF7" onclick="pickColor('bgColor','#FDFBF7')"></div>
+              <div class="swatch" style="background:#000000" title="全黑 #000000" onclick="pickColor('bgColor','#000000')"></div>
+              <div class="swatch" style="background:#1E242B" title="莊嚴深灰藍 #1E242B" onclick="pickColor('bgColor','#1E242B')"></div>
+              <div class="swatch" style="background:#7B1113" title="喜慶緋紅 #7B1113" onclick="pickColor('bgColor','#7B1113')"></div>
+              <div class="swatch" style="background:#133A2A" title="聖誕森林綠 #133A2A" onclick="pickColor('bgColor','#133A2A')"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 共用面板：文字位置 -->
+      <div class="panel-section">
+        <h2>5. 文字位置（自動記憶）</h2>
+        <div class="row-2 field">
+          <div>
+            <label for="alignH">水平對齊</label>
+            <select id="alignH" onchange="onStyleChange()">
+              <option value="center">水平置中</option>
+              <option value="left">靠左對齊</option>
+              <option value="right">靠右對齊</option>
+            </select>
+          </div>
+          <div>
+            <label for="alignV">垂直對齊</label>
+            <select id="alignV" onchange="onStyleChange()">
+              <option value="center">垂直置中</option>
+              <option value="flex-start">靠上對齊</option>
+              <option value="flex-end">靠下對齊</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="offsetTopCm">上邊界下移（公分 cm，家教會預設 0.4）</label>
+          <input type="number" id="offsetTopCm" step="0.1" min="0" max="10" value="0" onchange="onStyleChange()" />
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右側 16:9 即時預覽 -->
+    <main class="preview-area">
+      <div class="stage-wrapper" id="stageWrapper">
+        <div class="stage-viewport" id="stageViewport">
+          <div class="slide-canvas" id="slideCanvas">
+            <div class="outer-frame">
+              <div class="card" id="cardEl">
+                <div id="slideContent"></div>
+                <div class="slide-num" id="slideNum">1 / 1</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-controls">
+        <button type="button" class="btn" onclick="prevSlide()">◀ 上一頁</button>
+        <span class="page-indicator" id="pageIndicator">1 / 1</span>
+        <button type="button" class="btn" onclick="nextSlide()">下一頁 ▶</button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'wedding_dual_studio_v2';
+
+    // 聖經書卷對照表（繁體全名、簡稱 → 信望愛 chineses / 英文全名）
+    const BIBLE_BOOKS = [
+      { zh: '創世記', abbr: ['創', '創世'], fhl: '創', en: 'Genesis' },
+      { zh: '出埃及記', abbr: ['出', '出埃'], fhl: '出', en: 'Exodus' },
+      { zh: '利未記', abbr: ['利'], fhl: '利', en: 'Leviticus' },
+      { zh: '民數記', abbr: ['民'], fhl: '民', en: 'Numbers' },
+      { zh: '申命記', abbr: ['申'], fhl: '申', en: 'Deuteronomy' },
+      { zh: '約書亞記', abbr: ['書', '約書亞'], fhl: '書', en: 'Joshua' },
+      { zh: '士師記', abbr: ['士'], fhl: '士', en: 'Judges' },
+      { zh: '路得記', abbr: ['得'], fhl: '得', en: 'Ruth' },
+      { zh: '撒母耳記上', abbr: ['撒上'], fhl: '撒上', en: '1 Samuel' },
+      { zh: '撒母耳記下', abbr: ['撒下'], fhl: '撒下', en: '2 Samuel' },
+      { zh: '列王紀上', abbr: ['王上'], fhl: '王上', en: '1 Kings' },
+      { zh: '列王紀下', abbr: ['王下'], fhl: '王下', en: '2 Kings' },
+      { zh: '歷代志上', abbr: ['代上'], fhl: '代上', en: '1 Chronicles' },
+      { zh: '歷代志下', abbr: ['代下'], fhl: '代下', en: '2 Chronicles' },
+      { zh: '以斯拉記', abbr: ['拉'], fhl: '拉', en: 'Ezra' },
+      { zh: '尼希米記', abbr: ['尼'], fhl: '尼', en: 'Nehemiah' },
+      { zh: '以斯帖記', abbr: ['斯'], fhl: '斯', en: 'Esther' },
+      { zh: '約伯記', abbr: ['伯'], fhl: '伯', en: 'Job' },
+      { zh: '詩篇', abbr: ['詩'], fhl: '詩', en: 'Psalms' },
+      { zh: '箴言', abbr: ['箴'], fhl: '箴', en: 'Proverbs' },
+      { zh: '傳道書', abbr: ['傳'], fhl: '傳', en: 'Ecclesiastes' },
+      { zh: '雅歌', abbr: ['歌'], fhl: '歌', en: 'Song of Songs' },
+      { zh: '以賽亞書', abbr: ['賽'], fhl: '賽', en: 'Isaiah' },
+      { zh: '耶利米書', abbr: ['耶'], fhl: '耶', en: 'Jeremiah' },
+      { zh: '耶利米哀歌', abbr: ['哀'], fhl: '哀', en: 'Lamentations' },
+      { zh: '以西結書', abbr: ['結'], fhl: '結', en: 'Ezekiel' },
+      { zh: '但以理書', abbr: ['但'], fhl: '但', en: 'Daniel' },
+      { zh: '何西阿書', abbr: ['何'], fhl: '何', en: 'Hosea' },
+      { zh: '約珥書', abbr: ['珥'], fhl: '珥', en: 'Joel' },
+      { zh: '阿摩司書', abbr: ['摩'], fhl: '摩', en: 'Amos' },
+      { zh: '俄巴底亞書', abbr: ['俄'], fhl: '俄', en: 'Obadiah' },
+      { zh: '約拿書', abbr: ['拿'], fhl: '拿', en: 'Jonah' },
+      { zh: '彌迦書', abbr: ['彌'], fhl: '彌', en: 'Micah' },
+      { zh: '那鴻書', abbr: ['鴻'], fhl: '鴻', en: 'Nahum' },
+      { zh: '哈巴谷書', abbr: ['哈'], fhl: '哈', en: 'Habakkuk' },
+      { zh: '西番雅書', abbr: ['番'], fhl: '番', en: 'Zephaniah' },
+      { zh: '哈該書', abbr: ['該'], fhl: '該', en: 'Haggai' },
+      { zh: '撒迦利亞書', abbr: ['亞'], fhl: '亞', en: 'Zechariah' },
+      { zh: '瑪拉基書', abbr: ['瑪'], fhl: '瑪', en: 'Malachi' },
+      { zh: '馬太福音', abbr: ['太', '馬太'], fhl: '太', en: 'Matthew' },
+      { zh: '馬可福音', abbr: ['可', '馬可'], fhl: '可', en: 'Mark' },
+      { zh: '路加福音', abbr: ['路', '路加'], fhl: '路', en: 'Luke' },
+      { zh: '約翰福音', abbr: ['約', '約翰'], fhl: '約', en: 'John' },
+      { zh: '使徒行傳', abbr: ['徒'], fhl: '徒', en: 'Acts' },
+      { zh: '羅馬書', abbr: ['羅'], fhl: '羅', en: 'Romans' },
+      { zh: '哥林多前書', abbr: ['林前'], fhl: '林前', en: '1 Corinthians' },
+      { zh: '哥林多後書', abbr: ['林後'], fhl: '林後', en: '2 Corinthians' },
+      { zh: '加拉太書', abbr: ['加'], fhl: '加', en: 'Galatians' },
+      { zh: '以弗所書', abbr: ['弗'], fhl: '弗', en: 'Ephesians' },
+      { zh: '腓立比書', abbr: ['腓'], fhl: '腓', en: 'Philippians' },
+      { zh: '歌羅西書', abbr: ['西'], fhl: '西', en: 'Colossians' },
+      { zh: '帖撒羅尼迦前書', abbr: ['帖前'], fhl: '帖前', en: '1 Thessalonians' },
+      { zh: '帖撒羅尼迦後書', abbr: ['帖後'], fhl: '帖後', en: '2 Thessalonians' },
+      { zh: '提摩太前書', abbr: ['提前'], fhl: '提前', en: '1 Timothy' },
+      { zh: '提摩太後書', abbr: ['提後'], fhl: '提後', en: '2 Timothy' },
+      { zh: '提多書', abbr: ['多'], fhl: '多', en: 'Titus' },
+      { zh: '腓利門書', abbr: ['門'], fhl: '門', en: 'Philemon' },
+      { zh: '希伯來書', abbr: ['來'], fhl: '來', en: 'Hebrews' },
+      { zh: '雅各書', abbr: ['雅'], fhl: '雅', en: 'James' },
+      { zh: '彼得前書', abbr: ['彼前'], fhl: '彼前', en: '1 Peter' },
+      { zh: '彼得後書', abbr: ['彼後'], fhl: '彼後', en: '2 Peter' },
+      { zh: '約翰一書', abbr: ['約一', '約壹'], fhl: '約一', en: '1 John' },
+      { zh: '約翰二書', abbr: ['約二', '約貳'], fhl: '約二', en: '2 John' },
+      { zh: '約翰三書', abbr: ['約三', '約參'], fhl: '約三', en: '3 John' },
+      { zh: '猶大書', abbr: ['猶'], fhl: '猶', en: 'Jude' },
+      { zh: '啟示錄', abbr: ['啟'], fhl: '啟', en: 'Revelation' }
+    ];
+
+    function parseBibleRef(input) {
+      const s = input.trim().replace(/：/g, ':').replace(/－|–|—/g, '-');
+      const m = s.match(/^([^\d\s]+)\s*(\d+)\s*(?::\s*(\d+(?:\s*-\s*\d+)?))?$/);
+      if (!m) return null;
+      const rawBook = m[1].trim();
+      const chap = m[2];
+      const sec = m[3] ? m[3].replace(/\s+/g, '') : '';
+
+      const book = BIBLE_BOOKS.find(b =>
+        b.zh === rawBook ||
+        b.fhl === rawBook ||
+        b.abbr.includes(rawBook) ||
+        b.en.toLowerCase() === rawBook.toLowerCase()
+      );
+      if (!book) return null;
+      return { book, chap, sec };
+    }
+
+    function setBibleStatus(msg, type) {
+      const el = document.getElementById('bibleSearchStatus');
+      el.textContent = msg;
+      el.className = 'status-msg ' + (type || '');
+    }
+
+    // 清理 NIV HTML 雜訊與廣告文字
+    function cleanBibleText(str) {
+      return String(str || '')
+        .replace(/<sup[^>]*>[\s\S]*?<\/sup>/gi, '')
+        .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
+        .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&quot;/gi, '"')
+        .replace(/&amp;/gi, '&')
+        .replace(/&#39;|&apos;/gi, "'")
+        .replace(/\[\s*[a-zA-Z0-9]+\s*\]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    // 依每節中英文配對進行拆頁（保證同一節的中英文一定在同一頁）
+    function splitVersePairs(pairs, zhBaseRef, enBaseRef, mode, limit) {
+      if (!pairs || pairs.length === 0) return [];
+      if (mode === 'none' || limit <= 0) {
+        return [{
+          zh_ref: zhBaseRef,
+          zh_text: pairs.map(p => p.zh).join(''),
+          en_ref: enBaseRef,
+          en_text: pairs.map(p => p.en).filter(Boolean).join(' ')
+        }];
+      }
+
+      const groups = [];
+      let cur = [];
+      let curChars = 0;
+
+      for (const p of pairs) {
+        const zhLen = (p.zh || '').length;
+        if (mode === 'verses') {
+          if (cur.length >= limit) {
+            groups.push(cur);
+            cur = [];
+          }
+          cur.push(p);
+        } else if (mode === 'chars') {
+          if (cur.length > 0 && curChars + zhLen > limit) {
+            groups.push(cur);
+            cur = [];
+            curChars = 0;
+          }
+          cur.push(p);
+          curChars += zhLen;
+        }
+      }
+      if (cur.length > 0) groups.push(cur);
+
+      const bookChapZh = zhBaseRef.replace(/:\d+(?:-\d+)?$/, '').trim();
+      const bookChapEn = enBaseRef.replace(/\s*\([^)]*\)\s*$/, '').replace(/:\d+(?:-\d+)?$/, '').trim();
+      const enSuffix = (enBaseRef.match(/\([^)]*\)/) || ['(BSB)'])[0];
+
+      return groups.map(g => {
+        const vNums = g.map(x => x.v).filter(v => v !== undefined && v !== null);
+        let rangeStr = '';
+        if (vNums.length === 1) rangeStr = `:${vNums[0]}`;
+        else if (vNums.length > 1) rangeStr = `:${vNums[0]}-${vNums[vNums.length - 1]}`;
+        return {
+          zh_ref: `${bookChapZh}${rangeStr}`,
+          zh_text: g.map(x => x.zh).join(''),
+          en_ref: `${bookChapEn}${rangeStr} ${enSuffix}`.trim(),
+          en_text: g.map(x => x.en).filter(Boolean).join(' ')
+        };
+      });
+    }
+
+    // 套用自動拆頁至目前選取的經文
+    function applyAutoSplitToCurrent() {
+      const v = appState.scripture.verses[currentIndex];
+      if (!v) return;
+      const mode = document.getElementById('splitMode').value;
+      const limit = Math.max(1, parseInt(document.getElementById('splitLimit').value, 10) || 2);
+      if (mode === 'none') {
+        setBibleStatus('請先選擇「依節數拆頁」或「依中文字數拆頁」。', 'info');
+        return;
+      }
+
+      let pairs = Array.isArray(v.pairs) && v.pairs.length > 0 ? v.pairs : null;
+      if (!pairs) {
+        // 若為手動輸入的經文，依中文標點與英文句點對齊拆分
+        const zhParts = (v.zh_text || '').replace(/^[「『]|[」』]$/g, '').match(/[^。；！？]+[。；！？]?/g) || [v.zh_text || ''];
+        const enParts = (v.en_text || '').replace(/^[“"]|[”"]$/g, '').match(/[^.;!?]+[.;!?]?/g) || [v.en_text || ''];
+        const maxLen = Math.max(zhParts.length, enParts.length);
+        pairs = [];
+        for (let i = 0; i < maxLen; i++) {
+          pairs.push({
+            v: i + 1,
+            zh: (zhParts[i] || '').trim(),
+            en: (enParts[i] || '').trim()
+          });
+        }
+      }
+
+      const splitted = splitVersePairs(pairs, v.zh_ref || '', v.en_ref || '', mode, limit);
+      if (splitted.length <= 1) {
+        setBibleStatus('目前經文長度未超過拆頁門檻，維持 1 頁。', 'info');
+        return;
+      }
+
+      const wrapped = splitted.map(s => ({
+        zh_ref: s.zh_ref,
+        zh_text: s.zh_text ? `「${s.zh_text.replace(/^[「『]|[」』]$/g, '')}」` : '',
+        en_ref: s.en_ref,
+        en_text: s.en_text ? `“${s.en_text.replace(/^[“"]|[”"]$/g, '')}”` : ''
+      }));
+
+      appState.scripture.verses.splice(currentIndex, 1, ...wrapped);
+      saveState();
+      renderVerseList();
+      syncActiveVerseEditor();
+      rebuildSlides();
+      setBibleStatus(`已自動拆分為 ${wrapped.length} 頁（同一節中英文皆保持在同一頁）。`, 'success');
+    }
+
+    // 解析 taiwanbible.com 英文 NIV 頁面 HTML，依節號回傳 { [verseNum]: text }
+    function parseTaiwanBibleHtml(htmlText) {
+      const map = {};
+      const doc = new DOMParser().parseFromString(htmlText, 'text/html');
+      // taiwanbible 常見格式為 table row 或帶有節號標記的文字
+      const rows = doc.querySelectorAll('tr');
+      rows.forEach(tr => {
+        const text = cleanBibleText(tr.innerHTML);
+        const m = text.match(/^(\d+)\s+(.+)$/);
+        if (m) {
+          const vn = parseInt(m[1], 10);
+          if (vn > 0 && vn < 200 && !map[vn]) {
+            map[vn] = m[2].trim();
+          }
+        }
+      });
+      if (Object.keys(map).length === 0) {
+        const fullText = cleanBibleText(doc.body ? doc.body.innerHTML : htmlText);
+        const regex = /(?:^|\s)(\d{1,3})\s+([^0-9]+?)(?=(?:\s\d{1,3}\s)|$)/g;
+        let match;
+        while ((match = regex.exec(fullText)) !== null) {
+          const vn = parseInt(match[1], 10);
+          if (vn > 0 && vn < 200 && match[2].trim().length > 2) {
+            map[vn] = match[2].trim();
+          }
+        }
+      }
+      return map;
+    }
+
+    async function fetchBibleVerse() {
+      const raw = document.getElementById('bibleSearchInput').value.trim();
+      if (!raw) {
+        setBibleStatus('請輸入經文出處，例如：箴 3:1-6、約 3:16、林前 13:4-8。', 'error');
+        return;
+      }
+
+      const parsed = parseBibleRef(raw);
+      if (!parsed) {
+        setBibleStatus('無法辨識經文格式，請使用「書卷 章:節」，例如：約 3:16 或 哥林多前書 13:4-8。', 'error');
+        return;
+      }
+
+      const { book, chap, sec } = parsed;
+      const bookIdx = BIBLE_BOOKS.indexOf(book) + 1;
+      const zhRefStr = sec ? `${book.zh} ${chap}:${sec}` : `${book.zh} ${chap}`;
+      const enRefStr = sec ? `${book.en} ${chap}:${sec}` : `${book.en} ${chap}`;
+      const bsbSlug = book.en.toLowerCase().replace(/\s+/g, '_');
+      const bibleHubUrl = `https://biblehub.com/bsb/${bsbSlug}/${chap}.htm`;
+
+      document.getElementById('linkFhl').href = `https://cb.fhl.net/#read`;
+      document.getElementById('linkNiv').href = bibleHubUrl;
+
+      const btn = document.getElementById('btnFetchBible');
+      btn.disabled = true;
+      setBibleStatus(`正在查詢信望愛「${zhRefStr}」與英文 BSB...`, 'info');
+
+      const zhMap = {};
+      const enMap = {};
+      const notes = [];
+
+      // 1. 優先查詢信望愛聖經工具 API（和合本新標點神版 unv）
+      try {
+        const fhlUrl = `https://bible.fhl.net/json/qb.php?chineses=${encodeURIComponent(book.fhl)}&chap=${encodeURIComponent(chap)}${sec ? `&sec=${encodeURIComponent(sec)}` : ''}&version=unv&gb=0`;
+        const res = await fetch(fhlUrl);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.status === 'success' && Array.isArray(data.record) && data.record.length > 0) {
+            data.record.forEach(r => {
+              const vn = parseInt(r.sec, 10);
+              zhMap[vn] = cleanBibleText(r.bible_text);
+            });
+            notes.push('中文：信望愛和合本');
+          }
+        }
+      } catch (e) {}
+
+      // 2. 英文 BSB（Berean Standard Bible，公有領域無版權限制、乾淨無廣告）
+      try {
+        const bsbUrl = `https://bolls.life/get-chapter/BSB/${bookIdx}/${chap}/`;
+        const resBsb = await fetch(bsbUrl);
+        if (resBsb.ok) {
+          const chapterData = await resBsb.json();
+          if (Array.isArray(chapterData) && chapterData.length > 0) {
+            chapterData.forEach(item => {
+              const vn = parseInt(item.verse, 10);
+              const cleaned = cleanBibleText(item.text);
+              if (vn && cleaned) {
+                enMap[vn] = cleaned;
+              }
+            });
+            if (Object.keys(enMap).length > 0) {
+              notes.push('英文：BSB (Berean Standard Bible)');
+            }
+          }
+        }
+      } catch (e) {}
+
+      // 3. 依節號配對中文與英文，確保同一節的中英文一定在同一頁
+      let targetVerses = [];
+      if (sec) {
+        const range = sec.split('-').map(n => parseInt(n, 10));
+        const startV = range[0];
+        const endV = range.length > 1 ? range[1] : startV;
+        for (let v = startV; v <= endV; v++) targetVerses.push(v);
+      } else {
+        const allKeys = new Set([...Object.keys(zhMap), ...Object.keys(enMap)].map(n => parseInt(n, 10)).filter(Boolean));
+        targetVerses = Array.from(allKeys).sort((a, b) => a - b);
+      }
+
+      const pairs = targetVerses
+        .map(vn => ({ v: vn, zh: zhMap[vn] || '', en: enMap[vn] || '' }))
+        .filter(p => p.zh || p.en);
+
+      if (pairs.length > 0) {
+        const mode = appState.scripture.splitMode || 'none';
+        const limit = parseInt(appState.scripture.splitLimit, 10) || 2;
+        const pages = splitVersePairs(pairs, zhRefStr, `${enRefStr} (BSB)`, mode, limit).map(p => ({
+          zh_ref: p.zh_ref,
+          zh_text: p.zh_text ? `「${p.zh_text}」` : '',
+          en_ref: p.en_ref,
+          en_text: p.en_text ? `“${p.en_text}”` : '',
+          pairs: pairs
+        }));
+
+        appState.scripture.verses.splice(currentIndex, 1, ...pages);
+        saveState();
+        renderVerseList();
+        syncActiveVerseEditor();
+        rebuildSlides();
+        setBibleStatus(`已帶入「${zhRefStr}」共 ${pages.length} 頁。（${notes.join('；')}）`, 'success');
+      } else {
+        const v = appState.scripture.verses[currentIndex];
+        if (v) {
+          v.zh_ref = zhRefStr;
+          v.en_ref = `${enRefStr} (BSB)`;
+          saveState();
+          renderVerseList();
+          syncActiveVerseEditor();
+          rebuildSlides();
+        }
+        setBibleStatus(`已更新出處與查詢連結。因瀏覽器網路限制未能直接抓回內容，請點上方「開啟信望愛聖經 / BibleHub (BSB)」複製貼上。`, 'error');
+      }
+      btn.disabled = false;
+    }
+
+    const THEMES = {
+      wedding: {
+        bgColor: '#FDFBF7', cardBg: '#FFFFFF', borderOuter: '#E8DDCB', borderCard: '#C5A880',
+        textColor: '#4E342E', accentColor: '#C5A880', mutedColor: '#7A7167',
+        showFrame: true, fontFamily: 'Microsoft JhengHei', alignH: 'center', alignV: 'center',
+        offsetTopCm: 0, lineHeight: 1.25, lineGap: '0.28em'
+      },
+      church: {
+        bgColor: '#000000', cardBg: 'transparent', borderOuter: 'transparent', borderCard: 'transparent',
+        textColor: '#FFFFFF', accentColor: '#999999', mutedColor: '#CCCCCC',
+        showFrame: false, fontFamily: 'DFKai-SB', alignH: 'center', alignV: 'flex-start',
+        offsetTopCm: 0.4, lineHeight: 0.9, lineGap: '0.1em'
+      },
+      memorial: {
+        bgColor: '#1E242B', cardBg: '#252D36', borderOuter: '#4A5568', borderCard: '#6B7785',
+        textColor: '#E2E6EA', accentColor: '#9AA5B1', mutedColor: '#CBD2D9',
+        showFrame: true, fontFamily: 'DFKai-SB', alignH: 'center', alignV: 'center',
+        offsetTopCm: 0, lineHeight: 1.3, lineGap: '0.3em'
+      },
+      festive: {
+        bgColor: '#7B1113', cardBg: '#8E161A', borderOuter: '#D4AF37', borderCard: '#F3D999',
+        textColor: '#F9E3A6', accentColor: '#F3D999', mutedColor: '#FDECC8',
+        showFrame: true, fontFamily: 'Microsoft JhengHei', alignH: 'center', alignV: 'center',
+        offsetTopCm: 0, lineHeight: 1.25, lineGap: '0.28em'
+      },
+      christmas: {
+        bgColor: '#133A2A', cardBg: '#194936', borderOuter: '#C9A96E', borderCard: '#E5CFA0',
+        textColor: '#F9F5EB', accentColor: '#E5CFA0', mutedColor: '#E6E0D4',
+        showFrame: true, fontFamily: 'Microsoft JhengHei', alignH: 'center', alignV: 'center',
+        offsetTopCm: 0, lineHeight: 1.25, lineGap: '0.28em'
+      },
+      minimal: {
+        bgColor: '#FFFFFF', cardBg: 'transparent', borderOuter: 'transparent', borderCard: 'transparent',
+        textColor: '#222222', accentColor: '#888888', mutedColor: '#555555',
+        showFrame: false, fontFamily: 'Microsoft JhengHei', alignH: 'center', alignV: 'center',
+        offsetTopCm: 0, lineHeight: 1.25, lineGap: '0.28em'
+      }
+    };
+
+    const LYRIC_PRESETS = {
+      woyuanyi: {
+        title: '我願意',
+        artist: '王菲',
+        lyrics: [
+          '思念是一種很玄的東西', '如影隨行',
+          '無聲又無息 出沒在心底', '轉眼吞沒我在寂寞裡',
+          '我無力抗拒 特別是夜裡', '想你到無法呼吸',
+          '恨不能立即 朝你狂奔去', '大聲的告訴你',
+          '願意為你 我願意為你', '我願意為你 忘記我姓名',
+          '就算多一秒 停留在你懷裡', '失去世界也不可惜',
+          '我願意為你 我願意為你', '我願意為你 被放逐天際',
+          '只要你真心 拿愛與我回應', '什麼都願意 什麼都願意為你'
+        ].join('\n')
+      },
+      shuangren: {
+        title: '雙人枕頭',
+        artist: '王識賢',
+        lyrics: [
+          '雙人枕頭 若無你 也會孤單', '棉被卡厚 若無你 也會畏寒',
+          '你是我 你是我生命的溫泉', '也是我靈魂的一半',
+          '為著你 什麼艱苦 我嘛不驚', '為著你 千斤萬斤 我嘛敢擔',
+          '誰人會得代替你的形影', '愛你的心 愛你的心 你敢會知影'
+        ].join('\n')
+      }
+    };
+
+    const DEFAULT_VERSES = [
+      {
+        zh_ref: '馬太福音 19:6',
+        zh_text: '「既然如此，夫妻不再是兩個人，乃是一體的了。所以，神配合的，人不可分開。」',
+        en_ref: 'Matthew 19:6 (NIV)',
+        en_text: '“So they are no longer two, but one flesh. Therefore what God has joined together, let no one separate.”'
+      },
+      {
+        zh_ref: '箴言 18:22',
+        zh_text: '「得著賢妻的，是得著好處，也是蒙了耶和華的恩惠。」',
+        en_ref: 'Proverbs 18:22 (NIV)',
+        en_text: '“He who finds a wife finds what is good and receives favor from the LORD.”'
+      },
+      {
+        zh_ref: '哥林多前書 13:4-8',
+        zh_text: '「愛是恆久忍耐，又有恩慈；愛是不嫉妒；愛是不自誇，不張狂，不做害羞的事，不求自己的益處，不輕易發怒，不計算人的惡，不喜歡不義，只喜歡真理；凡事包容，凡事相信，凡事盼望，凡事忍耐。愛是永不止息。」',
+        en_ref: '1 Corinthians 13:4-8 (NIV)',
+        en_text: '“Love is patient, love is kind. It does not envy, it does not boast, it is not proud. It does not dishonor others, it is not self-seeking, it is not easily angered, it keeps no record of wrongs. Love does not delight in evil but rejoices with the truth. It always protects, always trusts, always hopes, always perseveres. Love never fails.”'
+      },
+      {
+        zh_ref: '以弗所書 5:25',
+        zh_text: '「你們作丈夫的，要愛你們的妻子，正如基督愛教會，為教會捨己。」',
+        en_ref: 'Ephesians 5:25 (NIV)',
+        en_text: '“Husbands, love your wives, just as Christ loved the church and gave himself up for her.”'
+      },
+      {
+        zh_ref: '約書亞記 24:15',
+        zh_text: '「至於我和我家，我們必定事奉耶和華。」',
+        en_ref: 'Joshua 24:15 (NIV)',
+        en_text: '“But as for me and my household, we will serve the LORD.”'
+      }
+    ];
+
+    function makeDefaultState() {
+      return {
+        mode: 'lyrics',
+        lyrics: {
+          title: '我願意',
+          artist: '王菲',
+          text: LYRIC_PRESETS.woyuanyi.lyrics,
+          style: {
+            theme: 'wedding', fontFamily: 'Microsoft JhengHei', fontSize: 75,
+            lineHeight: 1.25, lineGap: '0.28em', textColor: '#4E342E',
+            bgColor: '#FDFBF7', cardBg: '#FFFFFF', borderOuter: '#E8DDCB',
+            borderCard: '#C5A880', accentColor: '#C5A880', mutedColor: '#7A7167',
+            showFrame: true, alignH: 'center', alignV: 'center', offsetTopCm: 0
+          }
+        },
+        scripture: {
+          includeEnglish: true,
+          splitMode: 'verses',
+          splitLimit: 2,
+          verses: JSON.parse(JSON.stringify(DEFAULT_VERSES)),
+          style: {
+            theme: 'wedding', fontFamily: 'Microsoft JhengHei', fontSize: 28,
+            lineHeight: 1.35, lineGap: '0.28em', textColor: '#3A3531',
+            bgColor: '#FDFBF7', cardBg: '#FFFFFF', borderOuter: '#E8DDCB',
+            borderCard: '#C5A880', accentColor: '#C5A880', mutedColor: '#7A7167',
+            showFrame: true, alignH: 'center', alignV: 'center', offsetTopCm: 0
+          }
+        }
+      };
+    }
+
+    let appState = makeDefaultState();
+    let slides = [];
+    let currentIndex = 0;
+
+    function getActiveStyle() {
+      return appState[appState.mode].style;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const def = makeDefaultState();
+          appState = {
+            mode: parsed.mode || 'lyrics',
+            lyrics: { ...def.lyrics, ...(parsed.lyrics || {}), style: { ...def.lyrics.style, ...((parsed.lyrics && parsed.lyrics.style) || {}) } },
+            scripture: { ...def.scripture, ...(parsed.scripture || {}), style: { ...def.scripture.style, ...((parsed.scripture && parsed.scripture.style) || {}) } }
+          };
+          if (!Array.isArray(appState.scripture.verses) || appState.scripture.verses.length === 0) {
+            appState.scripture.verses = JSON.parse(JSON.stringify(DEFAULT_VERSES));
+          }
+        }
+      } catch (e) {
+        appState = makeDefaultState();
+      }
+      syncUI();
+      applyStyles();
+      rebuildSlides();
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+    }
+
+    function switchMode(mode) {
+      appState.mode = mode;
+      currentIndex = 0;
+      saveState();
+      syncUI();
+      applyStyles();
+      rebuildSlides();
+    }
+
+    function syncUI() {
+      const isLyrics = appState.mode === 'lyrics';
+      document.getElementById('tabLyrics').classList.toggle('active', isLyrics);
+      document.getElementById('tabScripture').classList.toggle('active', !isLyrics);
+      document.getElementById('panelLyrics').classList.toggle('hidden', !isLyrics);
+      document.getElementById('panelScripture').classList.toggle('hidden', isLyrics);
+
+      document.getElementById('songTitle').value = appState.lyrics.title;
+      document.getElementById('songArtist').value = appState.lyrics.artist;
+      document.getElementById('lyricsInput').value = appState.lyrics.text;
+
+      document.getElementById('includeEnglish').checked = appState.scripture.includeEnglish;
+      document.getElementById('englishFields').classList.toggle('hidden', !appState.scripture.includeEnglish);
+      if (document.getElementById('splitMode')) {
+        document.getElementById('splitMode').value = appState.scripture.splitMode || 'none';
+        document.getElementById('splitLimit').value = appState.scripture.splitLimit || 2;
+        document.getElementById('splitUnit').textContent = (appState.scripture.splitMode === 'chars') ? '字' : '節';
+      }
+      renderVerseList();
+      syncActiveVerseEditor();
+
+      const st = getActiveStyle();
+      document.getElementById('fontFamily').value = st.fontFamily;
+      document.getElementById('fontSize').value = st.fontSize;
+      document.getElementById('lineHeight').value = st.lineHeight;
+      document.getElementById('textColor').value = st.textColor;
+      document.getElementById('textColorHex').value = st.textColor.toUpperCase();
+      document.getElementById('bgColor').value = st.bgColor;
+      document.getElementById('bgColorHex').value = st.bgColor.toUpperCase();
+      document.getElementById('showFrame').checked = st.showFrame;
+      document.getElementById('alignH').value = st.alignH;
+      document.getElementById('alignV').value = st.alignV;
+      document.getElementById('offsetTopCm').value = st.offsetTopCm;
+
+      document.querySelectorAll('.theme-chip').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.theme === st.theme);
+      });
+    }
+
+    function applyStyles() {
+      const st = getActiveStyle();
+      const root = document.documentElement;
+      const fontMap = {
+        'Microsoft JhengHei': '"Microsoft JhengHei", "微軟正黑體", sans-serif',
+        'DFKai-SB': '"DFKai-SB", "標楷體", "BiauKai", serif',
+        'PMingLiU': '"PMingLiU", "新細明體", serif'
+      };
+      root.style.setProperty('--font-family', fontMap[st.fontFamily] || fontMap['Microsoft JhengHei']);
+      root.style.setProperty('--font-size', st.fontSize + 'pt');
+      root.style.setProperty('--line-height', String(st.lineHeight));
+      root.style.setProperty('--line-gap', st.lineGap || (st.lineHeight <= 0.95 ? '0.1em' : '0.28em'));
+      root.style.setProperty('--text-color', st.textColor);
+      root.style.setProperty('--bg-color', st.bgColor);
+      root.style.setProperty('--card-bg', st.cardBg || '#FFFFFF');
+      root.style.setProperty('--border-outer', st.borderOuter || '#E8DDCB');
+      root.style.setProperty('--border-card', st.borderCard || '#C5A880');
+      root.style.setProperty('--accent-color', st.accentColor || '#C5A880');
+      root.style.setProperty('--muted-color', st.mutedColor || '#7A7167');
+      root.style.setProperty('--align-h', st.alignH);
+      root.style.setProperty('--align-v', st.alignV);
+      root.style.setProperty('--offset-top-cm', String(st.offsetTopCm || 0));
+
+      document.getElementById('slideCanvas').classList.toggle('no-frame', !st.showFrame);
+      document.getElementById('textColorHex').value = st.textColor.toUpperCase();
+      document.getElementById('bgColorHex').value = st.bgColor.toUpperCase();
+    }
+
+    function applyTheme(themeKey) {
+      const t = THEMES[themeKey];
+      if (!t) return;
+      const st = getActiveStyle();
+      Object.assign(st, t);
+      st.theme = themeKey;
+      saveState();
+      syncUI();
+      applyStyles();
+    }
+
+    function rebuildSlides() {
+      if (appState.mode === 'lyrics') {
+        const lines = appState.lyrics.text.split(/\r?\n/).map(s => s.trim()).filter(s => s.length > 0);
+        slides = [{ type: 'title', title: appState.lyrics.title || '未命名歌曲', artist: appState.lyrics.artist || '' }];
+        for (let i = 0; i < lines.length; i += 2) {
+          slides.push({ type: 'lyric', line1: lines[i] || '', line2: lines[i + 1] || '' });
+        }
+        document.getElementById('lyricStats').textContent = `共 ${slides.length} 頁（歌名 1 頁 ＋ 歌詞 ${slides.length - 1} 頁）`;
+      } else {
+        slides = appState.scripture.verses.map(v => ({ type: 'verse', ...v }));
+        document.getElementById('scriptureStats').textContent = `共 ${slides.length} 則經文（每則 1 頁）`;
+      }
+      if (currentIndex >= slides.length) currentIndex = Math.max(0, slides.length - 1);
+      renderCurrentSlide();
+    }
+
+    function renderCurrentSlide() {
+      const s = slides[currentIndex];
+      const container = document.getElementById('slideContent');
+      container.innerHTML = '';
+      if (!s) return;
+
+      if (s.type === 'title') {
+        const h1 = document.createElement('div');
+        h1.className = 'main-text title-text';
+        h1.textContent = s.title;
+        container.appendChild(h1);
+        if (s.artist) {
+          const sub = document.createElement('div');
+          sub.className = 'subtitle';
+          sub.textContent = `—  ${s.artist}  —`;
+          container.appendChild(sub);
+        }
+      } else if (s.type === 'lyric') {
+        const p1 = document.createElement('div');
+        p1.className = 'main-text line-1';
+        p1.textContent = s.line1;
+        container.appendChild(p1);
+        if (s.line2) {
+          const p2 = document.createElement('div');
+          p2.className = 'main-text line-2';
+          p2.textContent = s.line2;
+          container.appendChild(p2);
+        }
+      } else if (s.type === 'verse') {
+        const zr = document.createElement('div');
+        zr.className = 'v-ref';
+        zr.textContent = s.zh_ref || '';
+        container.appendChild(zr);
+
+        const zt = document.createElement('p');
+        zt.className = 'v-text-zh';
+        zt.textContent = s.zh_text || '';
+        container.appendChild(zt);
+
+        if (appState.scripture.includeEnglish) {
+          const dv = document.createElement('div');
+          dv.className = 'v-divider';
+          dv.textContent = '—  ✦  —';
+          container.appendChild(dv);
+
+          const er = document.createElement('div');
+          er.className = 'v-ref';
+          er.textContent = s.en_ref || '';
+          container.appendChild(er);
+
+          const et = document.createElement('p');
+          et.className = 'v-text-en';
+          et.textContent = s.en_text || '';
+          container.appendChild(et);
+        }
+      }
+
+      const indicator = `${currentIndex + 1} / ${slides.length}`;
+      document.getElementById('slideNum').textContent = indicator;
+      document.getElementById('pageIndicator').textContent = indicator;
+    }
+
+    function onLyricChange() {
+      appState.lyrics.title = document.getElementById('songTitle').value;
+      appState.lyrics.artist = document.getElementById('songArtist').value;
+      appState.lyrics.text = document.getElementById('lyricsInput').value;
+      saveState();
+      rebuildSlides();
+    }
+
+    function loadLyricPreset(key) {
+      if (!key || !LYRIC_PRESETS[key]) return;
+      appState.lyrics.title = LYRIC_PRESETS[key].title;
+      appState.lyrics.artist = LYRIC_PRESETS[key].artist;
+      appState.lyrics.text = LYRIC_PRESETS[key].lyrics;
+      currentIndex = 0;
+      syncUI();
+      saveState();
+      rebuildSlides();
+      document.getElementById('presetSelect').value = '';
+    }
+
+    function renderVerseList() {
+      const box = document.getElementById('verseList');
+      box.innerHTML = '';
+      appState.scripture.verses.forEach((v, idx) => {
+        const row = document.createElement('div');
+        row.className = 'verse-item' + (idx === currentIndex ? ' active' : '');
+        row.onclick = () => { currentIndex = idx; renderVerseList(); syncActiveVerseEditor(); renderCurrentSlide(); };
+
+        const label = document.createElement('span');
+        label.className = 'verse-item-title';
+        label.textContent = `${idx + 1}. ${v.zh_ref || '未命名經文'}`;
+        row.appendChild(label);
+
+        const btns = document.createElement('div');
+        btns.className = 'verse-item-btns';
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'mini-btn';
+        del.textContent = '刪除';
+        del.onclick = (e) => {
+          e.stopPropagation();
+          if (appState.scripture.verses.length <= 1) return;
+          appState.scripture.verses.splice(idx, 1);
+          if (currentIndex >= appState.scripture.verses.length) currentIndex = appState.scripture.verses.length - 1;
+          saveState();
+          renderVerseList();
+          syncActiveVerseEditor();
+          rebuildSlides();
+        };
+        btns.appendChild(del);
+        row.appendChild(btns);
+        box.appendChild(row);
+      });
+    }
+
+    function syncActiveVerseEditor() {
+      const v = appState.scripture.verses[currentIndex] || appState.scripture.verses[0];
+      if (!v) return;
+      document.getElementById('vZhRef').value = v.zh_ref || '';
+      document.getElementById('vZhText').value = v.zh_text || '';
+      document.getElementById('vEnRef').value = v.en_ref || '';
+      document.getElementById('vEnText').value = v.en_text || '';
+    }
+
+    function onVerseEdit() {
+      const v = appState.scripture.verses[currentIndex];
+      if (!v) return;
+      v.zh_ref = document.getElementById('vZhRef').value;
+      v.zh_text = document.getElementById('vZhText').value;
+      v.en_ref = document.getElementById('vEnRef').value;
+      v.en_text = document.getElementById('vEnText').value;
+      saveState();
+      renderVerseList();
+      rebuildSlides();
+    }
+
+    function addVerse() {
+      appState.scripture.verses.push({
+        zh_ref: '新經文出處',
+        zh_text: '「請輸入中文經文內容。」',
+        en_ref: 'English Reference (BSB)',
+        en_text: '“Enter English verse here.”'
+      });
+      currentIndex = appState.scripture.verses.length - 1;
+      saveState();
+      renderVerseList();
+      syncActiveVerseEditor();
+      rebuildSlides();
+    }
+
+    function onScriptureOptionChange() {
+      appState.scripture.includeEnglish = document.getElementById('includeEnglish').checked;
+      if (document.getElementById('splitMode')) {
+        appState.scripture.splitMode = document.getElementById('splitMode').value;
+        appState.scripture.splitLimit = Math.max(1, parseInt(document.getElementById('splitLimit').value, 10) || 2);
+        document.getElementById('splitUnit').textContent = (appState.scripture.splitMode === 'chars') ? '字' : '節';
+      }
+      document.getElementById('englishFields').classList.toggle('hidden', !appState.scripture.includeEnglish);
+      saveState();
+      rebuildSlides();
+    }
+
+    function onStyleChange() {
+      const st = getActiveStyle();
+      st.fontFamily = document.getElementById('fontFamily').value;
+      st.fontSize = Math.max(10, Math.min(150, parseInt(document.getElementById('fontSize').value, 10) || 28));
+      st.lineHeight = Math.max(0.7, Math.min(2.5, parseFloat(document.getElementById('lineHeight').value) || 1.25));
+      st.lineGap = st.lineHeight <= 0.95 ? '0.1em' : '0.28em';
+      st.textColor = document.getElementById('textColor').value;
+      st.bgColor = document.getElementById('bgColor').value;
+      st.showFrame = document.getElementById('showFrame').checked;
+      st.alignH = document.getElementById('alignH').value;
+      st.alignV = document.getElementById('alignV').value;
+      st.offsetTopCm = Math.max(0, Math.min(10, parseFloat(document.getElementById('offsetTopCm').value) || 0));
+      saveState();
+      applyStyles();
+    }
+
+    function adjustFontSize(delta) {
+      const st = getActiveStyle();
+      st.fontSize = Math.max(10, Math.min(150, (parseInt(st.fontSize, 10) || 28) + delta));
+      document.getElementById('fontSize').value = st.fontSize;
+      saveState();
+      applyStyles();
+    }
+
+    function pickColor(key, hex) {
+      const st = getActiveStyle();
+      st[key] = hex;
+      document.getElementById(key).value = hex;
+      saveState();
+      applyStyles();
+    }
+
+    function syncHex(key, val) {
+      if (/^#[0-9A-Fa-f]{6}$/.test(val.trim())) {
+        pickColor(key, val.trim().toUpperCase());
+      }
+    }
+
+    function resetCurrentMode() {
+      const def = makeDefaultState();
+      appState[appState.mode] = def[appState.mode];
+      currentIndex = 0;
+      saveState();
+      syncUI();
+      applyStyles();
+      rebuildSlides();
+    }
+
+    function setSearchStatus(msg, type) {
+      const el = document.getElementById('searchStatus');
+      el.textContent = msg;
+      el.className = 'status-msg ' + (type || '');
+    }
+
+    async function fetchLyricsOnline() {
+      const title = document.getElementById('songTitle').value.trim();
+      const artist = document.getElementById('songArtist').value.trim();
+      if (!title) { setSearchStatus('請先輸入「歌名」再進行搜尋。', 'error'); return; }
+      const btn = document.getElementById('btnFetchLyrics');
+      btn.disabled = true;
+      setSearchStatus(`正在搜尋「${title}${artist ? ' - ' + artist : ''}」的歌詞...`, 'info');
+      try {
+        const q = encodeURIComponent(`${title} ${artist}`.trim());
+        const res = await fetch(`https://lrclib.net/api/search?q=${q}`);
+        if (res.ok) {
+          const list = await res.json();
+          if (Array.isArray(list) && list.length > 0) {
+            const match = list.find(item => item.plainLyrics && item.plainLyrics.trim().length > 0);
+            if (match) {
+              const cleaned = match.plainLyrics.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0).join('\n');
+              appState.lyrics.text = cleaned;
+              if (!appState.lyrics.artist && match.artistName) {
+                appState.lyrics.artist = match.artistName;
+                document.getElementById('songArtist').value = match.artistName;
+              }
+              document.getElementById('lyricsInput').value = cleaned;
+              currentIndex = 0;
+              saveState();
+              rebuildSlides();
+              setSearchStatus(`已自動帶入「${match.trackName} - ${match.artistName}」歌詞，請確認並微調。`, 'success');
+              btn.disabled = false;
+              return;
+            }
+          }
+        }
+        if (artist) {
+          const res2 = await fetch(`https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`);
+          if (res2.ok) {
+            const data2 = await res2.json();
+            if (data2 && data2.lyrics) {
+              const cleaned2 = data2.lyrics.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0).join('\n');
+              appState.lyrics.text = cleaned2;
+              document.getElementById('lyricsInput').value = cleaned2;
+              currentIndex = 0;
+              saveState();
+              rebuildSlides();
+              setSearchStatus(`已透過備援來源帶入「${title} - ${artist}」歌詞，請確認並微調。`, 'success');
+              btn.disabled = false;
+              return;
+            }
+          }
+        }
+        setSearchStatus('網路上暫時找不到這首歌的純文字歌詞，建議補上「演唱者」再試一次，或直接手動貼上。', 'error');
+      } catch (err) {
+        setSearchStatus('搜尋失敗（可能目前為離線狀態或受網路限制），您仍可直接手動貼上歌詞。', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function nextSlide() {
+      if (slides.length === 0) return;
+      currentIndex = (currentIndex + 1) % slides.length;
+      if (appState.mode === 'scripture') { renderVerseList(); syncActiveVerseEditor(); }
+      renderCurrentSlide();
+    }
+
+    function prevSlide() {
+      if (slides.length === 0) return;
+      currentIndex = (currentIndex - 1 + slides.length) % slides.length;
+      if (appState.mode === 'scripture') { renderVerseList(); syncActiveVerseEditor(); }
+      renderCurrentSlide();
+    }
+
+    function toggleFullscreen() {
+      document.body.classList.toggle('fullscreen-mode');
+      document.getElementById('btnFs').textContent = document.body.classList.contains('fullscreen-mode') ? '退出投影' : '全螢幕投影';
+      setTimeout(fitCanvas, 50);
+    }
+
+    function fitCanvas() {
+      const viewport = document.getElementById('stageViewport');
+      const canvas = document.getElementById('slideCanvas');
+      const scale = Math.min(viewport.clientWidth / 1280, viewport.clientHeight / 720);
+      canvas.style.transform = `scale(${scale})`;
+    }
+
+    window.addEventListener('resize', fitCanvas);
+    document.addEventListener('keydown', (e) => {
+      const tag = document.activeElement ? document.activeElement.tagName : '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); nextSlide(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevSlide(); }
+      else if (e.key === 'Escape' && document.body.classList.contains('fullscreen-mode')) toggleFullscreen();
+    });
+
+    // Pure Vanilla JS Zero-Dependency PPTX (OOXML) Generator
+    const crcTable = (() => {
+      const table = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        table[i] = c;
+      }
+      return table;
+    })();
+
+    function crc32(bytes) {
+      let crc = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) crc = crcTable[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+      return (crc ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function createZip(files) {
+      const encoder = new TextEncoder();
+      const centralDir = [], fileRecords = [];
+      let offset = 0;
+      for (const f of files) {
+        const nameBytes = encoder.encode(f.name);
+        const dataBytes = typeof f.content === 'string' ? encoder.encode(f.content) : f.content;
+        const crc = crc32(dataBytes), size = dataBytes.length;
+        const header = new Uint8Array(30 + nameBytes.length);
+        const view = new DataView(header.buffer);
+        view.setUint32(0, 0x04034b50, true); view.setUint16(4, 20, true); view.setUint16(6, 0x0800, true);
+        view.setUint16(8, 0, true); view.setUint16(10, 0, true); view.setUint16(12, 0, true);
+        view.setUint32(14, crc, true); view.setUint32(18, size, true); view.setUint32(22, size, true);
+        view.setUint16(26, nameBytes.length, true); view.setUint16(28, 0, true);
+        header.set(nameBytes, 30);
+        fileRecords.push(header, dataBytes);
+
+        const cd = new Uint8Array(46 + nameBytes.length);
+        const cdView = new DataView(cd.buffer);
+        cdView.setUint32(0, 0x02014b50, true); cdView.setUint16(4, 20, true); cdView.setUint16(6, 20, true);
+        cdView.setUint16(8, 0x0800, true); cdView.setUint16(10, 0, true); cdView.setUint16(12, 0, true);
+        cdView.setUint16(14, 0, true); cdView.setUint32(16, crc, true); cdView.setUint32(20, size, true);
+        cdView.setUint32(24, size, true); cdView.setUint16(28, nameBytes.length, true);
+        cdView.setUint16(30, 0, true); cdView.setUint16(32, 0, true); cdView.setUint16(34, 0, true);
+        cdView.setUint16(36, 0, true); cdView.setUint32(38, 0, true); cdView.setUint32(42, offset, true);
+        cd.set(nameBytes, 46);
+        centralDir.push(cd);
+        offset += header.length + size;
+      }
+      const cdStart = offset;
+      let cdSize = 0; for (const cd of centralDir) cdSize += cd.length;
+      const eocd = new Uint8Array(22);
+      const eocdView = new DataView(eocd.buffer);
+      eocdView.setUint32(0, 0x06054b50, true); eocdView.setUint16(4, 0, true); eocdView.setUint16(6, 0, true);
+      eocdView.setUint16(8, files.length, true); eocdView.setUint16(10, files.length, true);
+      eocdView.setUint32(12, cdSize, true); eocdView.setUint32(16, cdStart, true); eocdView.setUint16(20, 0, true);
+      return new Blob([...fileRecords, ...centralDir, eocd], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+    }
+
+    function escXml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+    }
+
+    function exportPPT() {
+      const st = getActiveStyle();
+      const sz = Math.round(st.fontSize * 100);
+      const lnPct = Math.round(st.lineHeight * 100000);
+      const txtHex = st.textColor.replace('#', '').toUpperCase();
+      const bgHex = st.bgColor.replace('#', '').toUpperCase();
+      const cardHex = (st.cardBg && st.cardBg !== 'transparent') ? st.cardBg.replace('#', '').toUpperCase() : bgHex;
+      const borderOuterHex = (st.borderOuter && st.borderOuter !== 'transparent') ? st.borderOuter.replace('#', '').toUpperCase() : bgHex;
+      const borderCardHex = (st.borderCard && st.borderCard !== 'transparent') ? st.borderCard.replace('#', '').toUpperCase() : bgHex;
+      const accentHex = (st.accentColor || '#C5A880').replace('#', '').toUpperCase();
+      const mutedHex = (st.mutedColor || '#7A7167').replace('#', '').toUpperCase();
+      const fontName = st.fontFamily || 'Microsoft JhengHei';
+      const algnH = st.alignH === 'left' ? 'l' : (st.alignH === 'right' ? 'r' : 'ctr');
+      const anchorV = st.alignV === 'flex-start' ? 't' : (st.alignV === 'flex-end' ? 'b' : 'ctr');
+      const offsetTopEmu = Math.round((st.offsetTopCm || 0) * 360000);
+      const total = slides.length;
+      const files = [];
+
+      let slideOverrides = '';
+      for (let i = 1; i <= total; i++) {
+        slideOverrides += `<Override PartName="/ppt/slides/slide${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`;
+      }
+
+      files.push({
+        name: '[Content_Types].xml',
+        content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
+  <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
+  <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
+  <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
+  ${slideOverrides}
+</Types>`
+      });
+
+      files.push({
+        name: '_rels/.rels',
+        content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
+</Relationships>`
+      });
+
+      let presRels = `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>`;
+      let sldIdLst = '';
+      for (let i = 1; i <= total; i++) {
+        presRels += `<Relationship Id="rId${i + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${i}.xml"/>`;
+        sldIdLst += `<p:sldId id="${255 + i}" r:id="rId${i + 2}"/>`;
+      }
+
+      files.push({
+        name: 'ppt/_rels/presentation.xml.rels',
+        content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${presRels}</Relationships>`
+      });
+
+      files.push({
+        name: 'ppt/presentation.xml',
+        content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
+  <p:sldIdLst>${sldIdLst}</p:sldIdLst>
+  <p:sldSz cx="12192000" cy="6858000"/>
+  <p:notesSz cx="6858000" cy="9144000"/>
+</p:presentation>`
+      });
+
+      files.push({
+        name: 'ppt/slideMasters/_rels/slideMaster1.xml.rels',
+        content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>
+</Relationships>`
+      });
+
+      files.push({
+        name: 'ppt/slideMasters/slideMaster1.xml',
+        content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+  <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
+  <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>
+</p:sldMaster>`
+      });
+
+      files.push({
+        name: 'ppt/slideLayouts/_rels/slideLayout1.xml.rels',
+        content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>
+</Relationships>`
+      });
+
+      files.push({
+        name: 'ppt/slideLayouts/slideLayout1.xml',
+        content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank">
+  <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+</p:sldLayout>`
+      });
+
+      files.push({
+        name: 'ppt/theme/theme1.xml',
+        content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="DualStudioTheme">
+  <a:themeElements>
+    <a:clrScheme name="Custom">
+      <a:dk1><a:srgbClr val="${txtHex}"/></a:dk1>
+      <a:lt1><a:srgbClr val="${bgHex}"/></a:lt1>
+      <a:dk2><a:srgbClr val="3A3531"/></a:dk2>
+      <a:lt2><a:srgbClr val="FFFFFF"/></a:lt2>
+      <a:accent1><a:srgbClr val="${accentHex}"/></a:accent1>
+      <a:accent2><a:srgbClr val="${borderOuterHex}"/></a:accent2>
+      <a:accent3><a:srgbClr val="${mutedHex}"/></a:accent3>
+      <a:accent4><a:srgbClr val="${accentHex}"/></a:accent4>
+      <a:accent5><a:srgbClr val="${accentHex}"/></a:accent5>
+      <a:accent6><a:srgbClr val="${accentHex}"/></a:accent6>
+      <a:hlink><a:srgbClr val="${accentHex}"/></a:hlink>
+      <a:folHlink><a:srgbClr val="${mutedHex}"/></a:folHlink>
+    </a:clrScheme>
+    <a:fontScheme name="CustomFont">
+      <a:majorFont><a:latin typeface="${escXml(fontName)}"/><a:ea typeface="${escXml(fontName)}"/><a:cs typeface="${escXml(fontName)}"/></a:majorFont>
+      <a:minorFont><a:latin typeface="${escXml(fontName)}"/><a:ea typeface="${escXml(fontName)}"/><a:cs typeface="${escXml(fontName)}"/></a:minorFont>
+    </a:fontScheme>
+    <a:fmtScheme name="Basic">
+      <a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>
+      <a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst>
+      <a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>
+      <a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst>
+    </a:fmtScheme>
+  </a:themeElements>
+</a:theme>`
+      });
+
+      const frameXml = st.showFrame ? `
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="2" name="OuterFrame"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="256032" y="256032"/><a:ext cx="11679936" cy="6345936"/></a:xfrm>
+          <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+          <a:noFill/>
+          <a:ln w="15240"><a:solidFill><a:srgbClr val="${borderOuterHex}"/></a:solidFill></a:ln>
+        </p:spPr>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="3" name="Card"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="518160" y="502920"/><a:ext cx="11155680" cy="5852160"/></a:xfrm>
+          <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+          <a:solidFill><a:srgbClr val="${cardHex}"/></a:solidFill>
+          <a:ln w="10160"><a:solidFill><a:srgbClr val="${borderCardHex}"/></a:solidFill></a:ln>
+        </p:spPr>
+      </p:sp>` : '';
+
+      const contentX = st.showFrame ? 655320 : 457200;
+      const contentW = st.showFrame ? 10881360 : 11277600;
+      const baseY = st.showFrame ? 640080 : 0;
+      const contentY = baseY + offsetTopEmu;
+      const contentH = Math.max(1000000, (st.showFrame ? 5577840 : 6858000) - offsetTopEmu);
+
+      for (let i = 0; i < total; i++) {
+        const s = slides[i];
+        const sIdx = i + 1;
+        files.push({
+          name: `ppt/slides/_rels/slide${sIdx}.xml.rels`,
+          content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+</Relationships>`
+        });
+
+        let bodyParagraphs = '';
+        if (s.type === 'title') {
+          bodyParagraphs = `
+          <a:p><a:pPr algn="${algnH}"><a:spcAft><a:spcPts val="1400"/></a:spcAft></a:pPr>
+            <a:r><a:rPr lang="zh-TW" sz="${sz}" b="1"><a:solidFill><a:srgbClr val="${txtHex}"/></a:solidFill><a:latin typeface="${escXml(fontName)}"/><a:ea typeface="${escXml(fontName)}"/></a:rPr><a:t>${escXml(s.title)}</a:t></a:r>
+          </a:p>`;
+          if (s.artist) {
+            bodyParagraphs += `<a:p><a:pPr algn="${algnH}"/>
+              <a:r><a:rPr lang="zh-TW" sz="2800"><a:solidFill><a:srgbClr val="${accentHex}"/></a:solidFill><a:latin typeface="${escXml(fontName)}"/><a:ea typeface="${escXml(fontName)}"/></a:rPr><a:t>—  ${escXml(s.artist)}  —</a:t></a:r>
+            </a:p>`;
+          }
+        } else if (s.type === 'lyric') {
+          bodyParagraphs = `
+          <a:p><a:pPr algn="${algnH}"><a:lnSpc><a:spcPct val="${lnPct}"/></a:lnSpc><a:spcAft><a:spcPts val="${st.lineHeight <= 0.95 ? 800 : 2000}"/></a:spcAft></a:pPr>
+            <a:r><a:rPr lang="zh-TW" sz="${sz}" b="1"><a:solidFill><a:srgbClr val="${txtHex}"/></a:solidFill><a:latin typeface="${escXml(fontName)}"/><a:ea typeface="${escXml(fontName)}"/></a:rPr><a:t>${escXml(s.line1)}</a:t></a:r>
+          </a:p>`;
+          if (s.line2) {
+            bodyParagraphs += `<a:p><a:pPr algn="${algnH}"><a:lnSpc><a:spcPct val="${lnPct}"/></a:lnSpc></a:pPr>
+              <a:r><a:rPr lang="zh-TW" sz="${sz}" b="1"><a:solidFill><a:srgbClr val="${txtHex}"/></a:solidFill><a:latin typeface="${escXml(fontName)}"/><a:ea typeface="${escXml(fontName)}"/></a:rPr><a:t>${escXml(s.line2)}</a:t></a:r>
+            </a:p>`;
+          }
+        } else if (s.type === 'verse') {
+          bodyParagraphs = `
+          <a:p><a:pPr algn="${algnH}"><a:spcAft><a:spcPts val="800"/></a:spcAft></a:pPr>
+            <a:r><a:rPr lang="zh-TW" sz="${sz}" b="1"><a:solidFill><a:srgbClr val="${accentHex}"/></a:solidFill><a:latin typeface="${escXml(fontName)}"/><a:ea typeface="${escXml(fontName)}"/></a:rPr><a:t>${escXml(s.zh_ref || '')}</a:t></a:r>
+          </a:p>
+          <a:p><a:pPr algn="${algnH}"><a:lnSpc><a:spcPct val="${lnPct}"/></a:lnSpc><a:spcAft><a:spcPts val="1400"/></a:spcAft></a:pPr>
+            <a:r><a:rPr lang="zh-TW" sz="${sz}"><a:solidFill><a:srgbClr val="${txtHex}"/></a:solidFill><a:latin typeface="${escXml(fontName)}"/><a:ea typeface="${escXml(fontName)}"/></a:rPr><a:t>${escXml(s.zh_text || '')}</a:t></a:r>
+          </a:p>`;
+          if (appState.scripture.includeEnglish) {
+            bodyParagraphs += `
+          <a:p><a:pPr algn="${algnH}"><a:spcAft><a:spcPts val="1200"/></a:spcAft></a:pPr>
+            <a:r><a:rPr lang="zh-TW" sz="${sz}"><a:solidFill><a:srgbClr val="${borderOuterHex}"/></a:solidFill><a:latin typeface="${escXml(fontName)}"/><a:ea typeface="${escXml(fontName)}"/></a:rPr><a:t>—  ✦  —</a:t></a:r>
+          </a:p>
+          <a:p><a:pPr algn="${algnH}"><a:spcAft><a:spcPts val="800"/></a:spcAft></a:pPr>
+            <a:r><a:rPr lang="en-US" sz="${sz}" b="1"><a:solidFill><a:srgbClr val="${accentHex}"/></a:solidFill><a:latin typeface="${escXml(fontName)}"/><a:ea typeface="${escXml(fontName)}"/></a:rPr><a:t>${escXml(s.en_ref || '')}</a:t></a:r>
+          </a:p>
+          <a:p><a:pPr algn="${algnH}"><a:lnSpc><a:spcPct val="${lnPct}"/></a:lnSpc></a:pPr>
+            <a:r><a:rPr lang="en-US" sz="${sz}"><a:solidFill><a:srgbClr val="${mutedHex}"/></a:solidFill><a:latin typeface="${escXml(fontName)}"/><a:ea typeface="${escXml(fontName)}"/></a:rPr><a:t>${escXml(s.en_text || '')}</a:t></a:r>
+          </a:p>`;
+          }
+        }
+
+        files.push({
+          name: `ppt/slides/slide${sIdx}.xml`,
+          content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld>
+    <p:bg><p:bgPr><a:solidFill><a:srgbClr val="${bgHex}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>
+    <p:spTree>
+      <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+      <p:grpSpPr/>
+      ${frameXml}
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="4" name="Content"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="${contentX}" y="${contentY}"/><a:ext cx="${contentW}" cy="${contentH}"/></a:xfrm>
+          <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+          <a:noFill/>
+        </p:spPr>
+        <p:txBody>
+          <a:bodyPr wrap="square" anchor="${anchorV}" lIns="45720" tIns="0" rIns="45720" bIns="45720"/>
+          <a:lstStyle/>
+          ${bodyParagraphs}
+        </p:txBody>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="5" name="SlideNum"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+        <p:spPr>
+          <a:xfrm><a:off x="10838688" y="6217920"/><a:ext cx="960120" cy="292608"/></a:xfrm>
+          <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+          <a:noFill/>
+        </p:spPr>
+        <p:txBody>
+          <a:bodyPr wrap="square" anchor="ctr"/>
+          <a:lstStyle/>
+          <a:p><a:pPr algn="r"/>
+            <a:r><a:rPr lang="en-US" sz="1400"><a:solidFill><a:srgbClr val="${accentHex}"/></a:solidFill><a:latin typeface="${escXml(fontName)}"/><a:ea typeface="${escXml(fontName)}"/></a:rPr><a:t>${sIdx} / ${total}</a:t></a:r>
+          </a:p>
+        </p:txBody>
+      </p:sp>
+    </p:spTree>
+  </p:cSld>
+</p:sld>`
+        });
+      }
+
+      const blob = createZip(files);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      if (appState.mode === 'lyrics') {
+        const safeTitle = (appState.lyrics.title || '歌詞').replace(/[\\/:*?"<>|]/g, '_');
+        a.download = `${safeTitle}_歌詞投影片_${st.fontSize}pt.pptx`;
+      } else {
+        const langTag = appState.scripture.includeEnglish ? '中英對照' : '中文';
+        a.download = `聖經經文投影片_${langTag}_${st.fontSize}pt.pptx`;
+      }
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    loadState();
+    fitCanvas();
+  </script>
+</body>
+</html>
