@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>投影片產生器（歌詞 ＋ 聖經經文 PPT，信望愛和合本＋英文 BSB＋自動拆頁）</title>
+  <title>投影片產生器（歌詞 ＋ 詩歌庫 ＋ 聖經經文 PPT，v6）</title>
   <style>
     :root {
       --bg-color: #FDFBF7;
@@ -567,12 +567,13 @@
       font-weight: bold;
     }
 
-    /* 全螢幕投影模式 */
+    /* 全螢幕投影模式（確保 16:9 畫面水平與垂直完全置中） */
     body.fullscreen-mode header,
     body.fullscreen-mode .sidebar { display: none; }
-    body.fullscreen-mode .preview-area { padding: 0; background: var(--bg-color); }
-    body.fullscreen-mode .stage-wrapper { max-width: 100vw; max-height: 100vh; box-shadow: none; }
-    body.fullscreen-mode .preview-controls { position: fixed; bottom: 16px; opacity: 0.2; transition: opacity 0.25s ease; }
+    body.fullscreen-mode .workspace { display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; background: var(--bg-color); }
+    body.fullscreen-mode .preview-area { width: 100vw; height: 100vh; padding: 0; background: var(--bg-color); display: flex; align-items: center; justify-content: center; }
+    body.fullscreen-mode .stage-wrapper { width: min(100vw, 177.7778vh); height: min(100vh, 56.25vw); max-width: none; max-height: none; margin: 0 auto; box-shadow: none; }
+    body.fullscreen-mode .preview-controls { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); opacity: 0.2; transition: opacity 0.25s ease; }
     body.fullscreen-mode .preview-controls:hover { opacity: 1; }
   </style>
 </head>
@@ -587,7 +588,8 @@
     </div>
     <div class="header-actions">
       <button type="button" class="btn" onclick="resetCurrentMode()">重設預設值</button>
-      <button type="button" class="btn" onclick="toggleFullscreen()" id="btnFs">全螢幕投影</button>
+      <button type="button" class="btn" onclick="openProjectionTab()" id="btnFs">開啟投影分頁</button>
+      <button type="button" class="btn" onclick="syncToProjectionKeepPage()" id="btnSyncProj" title="將目前內容與樣式同步到已開啟的投影分頁，並停留在投影分頁原本的頁碼">同步樣式與內容</button>
       <button type="button" class="btn btn-primary" onclick="exportPPT()">一鍵生成 PPT</button>
     </div>
   </header>
@@ -617,10 +619,36 @@
         </div>
         <div class="field">
           <button type="button" class="btn btn-search" id="btnFetchLyrics" onclick="fetchLyricsOnline()">🔍 上網搜尋歌詞並自動帶入</button>
+          <div class="btn-link-row">
+            <a class="btn" id="linkGoogleLyrics" href="https://www.google.com/search?q=歌詞" target="_blank" rel="noopener" onclick="updateExternalLyricLinks()">Google 搜詩歌</a>
+            <a class="btn" id="linkYtLyrics" href="https://www.youtube.com/" target="_blank" rel="noopener" onclick="updateExternalLyricLinks()">YouTube 找歌詞</a>
+          </div>
           <div class="status-msg" id="searchStatus"></div>
+        </div>
+        <div class="field" style="background:#FFFFFF; border:1px dashed #C5A880; border-radius:4px; padding:8px;">
+          <label style="margin-bottom:6px; color:#4E342E;">我的常用詩歌庫（離線永久保存）</label>
+          <div class="inline-ctrl" style="margin-bottom:6px;">
+            <select id="userHymnSelect" style="flex:1; font-size:9.5pt; padding:4px 6px;" onchange="loadUserHymn(this.value)">
+              <option value="">-- 選擇已存詩歌 --</option>
+            </select>
+            <button type="button" class="mini-btn" onclick="deleteUserHymn()" title="刪除此首">刪除</button>
+          </div>
+          <div class="btn-link-row" style="margin-top:0;">
+            <button type="button" class="mini-btn" style="flex:1; padding:4px;" onclick="saveToUserHymns()">💾 存進詩歌庫</button>
+            <button type="button" class="mini-btn" style="flex:1; padding:4px;" onclick="exportHymnLibrary()">匯出備份</button>
+            <button type="button" class="mini-btn" style="flex:1; padding:4px;" onclick="document.getElementById('importHymnFile').click()">匯入備份</button>
+            <input type="file" id="importHymnFile" accept=".json" style="display:none;" onchange="importHymnLibrary(event)" />
+          </div>
         </div>
         <div class="field">
           <label for="lyricsInput">歌詞（每行一句，自動每 2 行分 1 頁）</label>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin:4px 0 6px;">
+            <label style="display:flex; align-items:center; gap:5px; font-weight:normal; cursor:pointer; font-size:9.2pt; color:#4E342E; margin:0;">
+              <input type="checkbox" id="countBlankLine" onchange="onLyricChange()" />
+              空白行也算一行
+            </label>
+            <button type="button" class="mini-btn" onclick="cleanHymnLyrics()" title="自動清除時間軸、[Verse]、副歌標籤與多餘空白">🧹 一鍵整理詩歌格式</button>
+          </div>
           <textarea id="lyricsInput" placeholder="請在此貼上或編輯歌詞，一行一句..." oninput="onLyricChange()"></textarea>
           <div class="preset-hint" id="lyricStats">共 0 頁（歌名 1 頁 ＋ 歌詞 0 頁）</div>
         </div>
@@ -1287,6 +1315,7 @@
           title: '我願意',
           artist: '王菲',
           text: LYRIC_PRESETS.woyuanyi.lyrics,
+          countBlankLine: false,
           style: {
             theme: 'wedding', fontFamily: 'Microsoft JhengHei', fontSize: 75,
             lineHeight: 1.25, lineGap: '0.28em', textColor: '#4E342E',
@@ -1342,9 +1371,104 @@
       rebuildSlides();
     }
 
-    function saveState() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+    // 雙分頁即時同步機制（BroadcastChannel ＋ localStorage 雙重備援）
+    const isProjectionTab = new URLSearchParams(window.location.search).get('mode') === 'projection';
+    const syncChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('wedding_slides_live_sync') : null;
+    let projectionWin = null;
+
+    function broadcastLiveUpdate(includeIndex = false) {
+      const payload = {
+        type: 'SYNC_STATE',
+        appState,
+        includeIndex: !!includeIndex,
+        currentIndex: includeIndex ? currentIndex : undefined,
+        ts: Date.now()
+      };
+      if (syncChannel) {
+        try { syncChannel.postMessage(payload); } catch (e) {}
+      }
+      if (projectionWin && !projectionWin.closed) {
+        try { projectionWin.postMessage(payload, '*'); } catch (e) {}
+      }
     }
+
+    function syncToProjectionKeepPage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+      broadcastLiveUpdate(false);
+      const btn = document.getElementById('btnSyncProj');
+      if (btn) {
+        const orig = btn.textContent;
+        btn.textContent = '✓ 已同步';
+        setTimeout(() => { btn.textContent = orig; }, 1200);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+      if (!isProjectionTab) {
+        // 編輯內容或樣式時，不覆蓋投影分頁目前的頁碼
+        broadcastLiveUpdate(false);
+      }
+    }
+
+    function applyIncomingSync(data) {
+      if (!data || data.type !== 'SYNC_STATE' || !data.appState) return;
+      const keepIdx = currentIndex;
+      appState = data.appState;
+      if (data.includeIndex && typeof data.currentIndex === 'number') {
+        currentIndex = data.currentIndex;
+      } else {
+        currentIndex = keepIdx;
+      }
+      applyStyles();
+      rebuildSlides();
+      fitCanvas();
+    }
+
+    if (syncChannel) {
+      syncChannel.onmessage = (e) => {
+        if (isProjectionTab) {
+          applyIncomingSync(e.data);
+        }
+      };
+    }
+
+    window.addEventListener('message', (e) => {
+      if (isProjectionTab) {
+        applyIncomingSync(e.data);
+      }
+    });
+
+    window.addEventListener('storage', (e) => {
+      if (!isProjectionTab) return;
+      if (e.key === STORAGE_KEY) {
+        // 內容或樣式更新：保留投影分頁原本停在的頁碼，不跳回
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const keepIdx = currentIndex;
+            appState = JSON.parse(raw);
+            currentIndex = keepIdx;
+            applyStyles();
+            rebuildSlides();
+            fitCanvas();
+          }
+        } catch (err) {}
+      } else if (e.key === STORAGE_KEY + '_idx') {
+        // 只有明確換頁時才同步頁碼
+        try {
+          const idxRaw = localStorage.getItem(STORAGE_KEY + '_idx');
+          if (idxRaw !== null) {
+            currentIndex = parseInt(idxRaw, 10) || 0;
+            renderCurrentSlide();
+          }
+        } catch (err) {}
+      }
+    });
 
     function switchMode(mode) {
       appState.mode = mode;
@@ -1365,6 +1489,9 @@
       document.getElementById('songTitle').value = appState.lyrics.title;
       document.getElementById('songArtist').value = appState.lyrics.artist;
       document.getElementById('lyricsInput').value = appState.lyrics.text;
+      if (document.getElementById('countBlankLine')) {
+        document.getElementById('countBlankLine').checked = !!appState.lyrics.countBlankLine;
+      }
 
       document.getElementById('includeEnglish').checked = appState.scripture.includeEnglish;
       document.getElementById('englishFields').classList.toggle('hidden', !appState.scripture.includeEnglish);
@@ -1435,7 +1562,8 @@
 
     function rebuildSlides() {
       if (appState.mode === 'lyrics') {
-        const lines = appState.lyrics.text.split(/\r?\n/).map(s => s.trim()).filter(s => s.length > 0);
+        const rawLines = appState.lyrics.text.split(/\r?\n/).map(s => s.trim());
+        const lines = appState.lyrics.countBlankLine ? rawLines : rawLines.filter(s => s.length > 0);
         slides = [{ type: 'title', title: appState.lyrics.title || '未命名歌曲', artist: appState.lyrics.artist || '' }];
         for (let i = 0; i < lines.length; i += 2) {
           slides.push({ type: 'lyric', line1: lines[i] || '', line2: lines[i + 1] || '' });
@@ -1469,12 +1597,12 @@
       } else if (s.type === 'lyric') {
         const p1 = document.createElement('div');
         p1.className = 'main-text line-1';
-        p1.textContent = s.line1;
+        p1.textContent = s.line1 || '\u00A0';
         container.appendChild(p1);
-        if (s.line2) {
+        if (s.line2 !== undefined && (s.line2 || appState.lyrics.countBlankLine)) {
           const p2 = document.createElement('div');
           p2.className = 'main-text line-2';
-          p2.textContent = s.line2;
+          p2.textContent = s.line2 || '\u00A0';
           container.appendChild(p2);
         }
       } else if (s.type === 'verse') {
@@ -1515,8 +1643,165 @@
       appState.lyrics.title = document.getElementById('songTitle').value;
       appState.lyrics.artist = document.getElementById('songArtist').value;
       appState.lyrics.text = document.getElementById('lyricsInput').value;
+      if (document.getElementById('countBlankLine')) {
+        appState.lyrics.countBlankLine = document.getElementById('countBlankLine').checked;
+      }
       saveState();
       rebuildSlides();
+    }
+
+
+    // === 詩歌搜尋連結、格式清理與我的詩歌庫 ===
+    const HYMN_LIB_KEY = 'wedding_user_hymn_library_v1';
+
+    function updateExternalLyricLinks() {
+      const title = document.getElementById('songTitle').value.trim();
+      const artist = document.getElementById('songArtist').value.trim();
+      const q = `${title} ${artist} 歌詞`.trim();
+      document.getElementById('linkGoogleLyrics').href = `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+      document.getElementById('linkYtLyrics').href = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+    }
+
+    function cleanHymnLyrics() {
+      const ta = document.getElementById('lyricsInput');
+      if (!ta) return;
+      const lines = ta.value.split(/\r?\n/).map(line => {
+        return line
+          // 清除 LRC 時間軸 [01:23.45]
+          .replace(/\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]/g, '')
+          // 清除段落標籤 [Verse 1], (Chorus), 副歌：, 主歌1:
+          .replace(/^[\[\(【（]?\s*(verse|chorus|bridge|pre-chorus|intro|outro|tag|ending|v\d+|c\d+|b\d+|主歌|副歌|橋段|導歌|尾奏|間奏)\s*\d*\s*[\]\)】）:：]?\s*/i, '')
+          // 清除常見重複記號 x2, X3
+          .replace(/\s*[xX×]\s*\d+\s*$/g, '')
+          // 全形空白轉半形並去除頭尾空白
+          .replace(/\u3000/g, ' ')
+          .trim();
+      });
+
+      const keepBlank = document.getElementById('countBlankLine').checked;
+      const result = (keepBlank ? lines : lines.filter(l => l.length > 0)).join('\n');
+      ta.value = result;
+      appState.lyrics.text = result;
+      saveState();
+      rebuildSlides();
+      setSearchStatus('已自動清除時間軸、段落標記與多餘空白！', 'success');
+    }
+
+    function getUserHymns() {
+      try {
+        const raw = localStorage.getItem(HYMN_LIB_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function setUserHymns(list) {
+      try { localStorage.setItem(HYMN_LIB_KEY, JSON.stringify(list)); } catch (e) {}
+    }
+
+    function renderUserHymnSelect() {
+      const sel = document.getElementById('userHymnSelect');
+      if (!sel) return;
+      const list = getUserHymns();
+      sel.innerHTML = '<option value="">-- 選擇已存詩歌 (' + list.length + '首) --</option>';
+      list.forEach((h, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = h.artist ? `${h.title} - ${h.artist}` : h.title;
+        sel.appendChild(opt);
+      });
+    }
+
+    function saveToUserHymns() {
+      const title = document.getElementById('songTitle').value.trim();
+      const artist = document.getElementById('songArtist').value.trim();
+      const text = document.getElementById('lyricsInput').value.trim();
+      if (!title || !text) {
+        setSearchStatus('請先填寫「歌名」與「歌詞」再儲存至詩歌庫。', 'error');
+        return;
+      }
+      const list = getUserHymns();
+      const existIdx = list.findIndex(h => h.title === title && h.artist === artist);
+      if (existIdx >= 0) {
+        list[existIdx] = { title, artist, text, updatedAt: Date.now() };
+      } else {
+        list.unshift({ title, artist, text, updatedAt: Date.now() });
+      }
+      setUserHymns(list);
+      renderUserHymnSelect();
+      setSearchStatus(`已將「${title}」儲存至我的詩歌庫！下次可直接下拉選取。`, 'success');
+    }
+
+    function loadUserHymn(idxStr) {
+      if (idxStr === '') return;
+      const list = getUserHymns();
+      const h = list[parseInt(idxStr, 10)];
+      if (!h) return;
+      appState.lyrics.title = h.title;
+      appState.lyrics.artist = h.artist || '';
+      appState.lyrics.text = h.text;
+      currentIndex = 0;
+      syncUI();
+      saveState();
+      rebuildSlides();
+      setSearchStatus(`已載入詩歌「${h.title}」。`, 'success');
+    }
+
+    function deleteUserHymn() {
+      const sel = document.getElementById('userHymnSelect');
+      if (!sel || sel.value === '') return;
+      const idx = parseInt(sel.value, 10);
+      const list = getUserHymns();
+      const removed = list.splice(idx, 1);
+      setUserHymns(list);
+      renderUserHymnSelect();
+      if (removed.length > 0) {
+        setSearchStatus(`已從詩歌庫移除「${removed[0].title}」。`, 'info');
+      }
+    }
+
+    function exportHymnLibrary() {
+      const list = getUserHymns();
+      const blob = new Blob([JSON.stringify(list, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `我的詩歌庫備份_${list.length}首.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function importHymnLibrary(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (!Array.isArray(imported)) throw new Error('格式錯誤');
+          const current = getUserHymns();
+          let added = 0;
+          imported.forEach(item => {
+            if (item && item.title && item.text) {
+              const exist = current.find(h => h.title === item.title && (h.artist || '') === (item.artist || ''));
+              if (!exist) {
+                current.push({ title: item.title, artist: item.artist || '', text: item.text, updatedAt: Date.now() });
+                added++;
+              }
+            }
+          });
+          setUserHymns(current);
+          renderUserHymnSelect();
+          setSearchStatus(`匯入完成！新增 ${added} 首詩歌（目前共 ${current.length} 首）。`, 'success');
+        } catch (err) {
+          setSearchStatus('匯入失敗，請確認檔案為正確的 JSON 詩歌庫備份檔。', 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file, 'utf-8');
     }
 
     function loadLyricPreset(key) {
@@ -1537,7 +1822,7 @@
       appState.scripture.verses.forEach((v, idx) => {
         const row = document.createElement('div');
         row.className = 'verse-item' + (idx === currentIndex ? ' active' : '');
-        row.onclick = () => { currentIndex = idx; renderVerseList(); syncActiveVerseEditor(); renderCurrentSlide(); };
+        row.onclick = () => { currentIndex = idx; renderVerseList(); syncActiveVerseEditor(); renderCurrentSlide(); if (!isProjectionTab) { try { localStorage.setItem(STORAGE_KEY + '_idx', String(currentIndex)); } catch (e) {} broadcastLiveUpdate(true); } };
 
         const label = document.createElement('span');
         label.className = 'verse-item-title';
@@ -1726,20 +2011,43 @@
     function nextSlide() {
       if (slides.length === 0) return;
       currentIndex = (currentIndex + 1) % slides.length;
-      if (appState.mode === 'scripture') { renderVerseList(); syncActiveVerseEditor(); }
+      if (!isProjectionTab && appState.mode === 'scripture') { renderVerseList(); syncActiveVerseEditor(); }
       renderCurrentSlide();
+      if (!isProjectionTab) {
+        try { localStorage.setItem(STORAGE_KEY + '_idx', String(currentIndex)); } catch (e) {}
+        broadcastLiveUpdate(true);
+      }
     }
 
     function prevSlide() {
       if (slides.length === 0) return;
       currentIndex = (currentIndex - 1 + slides.length) % slides.length;
-      if (appState.mode === 'scripture') { renderVerseList(); syncActiveVerseEditor(); }
+      if (!isProjectionTab && appState.mode === 'scripture') { renderVerseList(); syncActiveVerseEditor(); }
       renderCurrentSlide();
+      if (!isProjectionTab) {
+        try { localStorage.setItem(STORAGE_KEY + '_idx', String(currentIndex)); } catch (e) {}
+        broadcastLiveUpdate(true);
+      }
+    }
+
+    function openProjectionTab() {
+      saveState();
+      const baseUrl = window.location.href.split('?')[0];
+      const projUrl = `${baseUrl}?mode=projection`;
+      if (projectionWin && !projectionWin.closed) {
+        projectionWin.focus();
+        broadcastLiveUpdate(false);
+        return;
+      }
+      try { localStorage.setItem(STORAGE_KEY + '_idx', String(currentIndex)); } catch (e) {}
+      projectionWin = window.open(projUrl, 'wedding_slides_projection');
+      // 延遲送出一次，確保新分頁載入完畢後同步最新內容（保留當下頁碼）
+      setTimeout(() => broadcastLiveUpdate(false), 400);
+      setTimeout(() => broadcastLiveUpdate(false), 1000);
     }
 
     function toggleFullscreen() {
       document.body.classList.toggle('fullscreen-mode');
-      document.getElementById('btnFs').textContent = document.body.classList.contains('fullscreen-mode') ? '退出投影' : '全螢幕投影';
       setTimeout(fitCanvas, 50);
     }
 
@@ -2098,7 +2406,20 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
+    if (isProjectionTab) {
+      document.body.classList.add('fullscreen-mode');
+      document.title = '投影畫面（即時同步中）';
+    }
     loadState();
+    renderUserHymnSelect();
+    updateExternalLyricLinks();
+    if (isProjectionTab) {
+      try {
+        const idxRaw = localStorage.getItem(STORAGE_KEY + '_idx');
+        if (idxRaw !== null) currentIndex = parseInt(idxRaw, 10) || 0;
+      } catch (e) {}
+      renderCurrentSlide();
+    }
     fitCanvas();
   </script>
 </body>
