@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>投影片產生器（歌詞 ＋ 詩歌庫 ＋ 聖經經文 PPT，v6）</title>
+  <title>投影片產生器（歌詞 ＋ 詩歌庫 ＋ 聖經經文 PPT，v11）</title>
   <style>
     :root {
       --bg-color: #FDFBF7;
@@ -603,6 +603,8 @@
           <span>1. 歌名與歌詞內容</span>
           <select id="presetSelect" style="width:auto; padding:2px 6px; font-size:9.5pt;" onchange="loadLyricPreset(this.value)">
             <option value="">-- 載入範本 --</option>
+            <option value="mission_china">宣教的中國</option>
+            <option value="open_heavens">將天敞開（讚美之泉）</option>
             <option value="woyuanyi">王菲 - 我願意</option>
             <option value="shuangren">王識賢 - 雙人枕頭</option>
           </select>
@@ -1249,6 +1251,40 @@
     };
 
     const LYRIC_PRESETS = {
+      mission_china: {
+        title: '宣教的中國',
+        artist: '',
+        lyrics: [
+          '有一種愛',
+          '像那夏蟲永長鳴',
+          '春蠶吐絲吐不盡',
+          '有一個聲音催促我',
+          '要勇敢前行',
+          '聖靈在前引導我的心',
+          '邁開步伐向耶路撒冷',
+          '風霜雪雨意志更堅定',
+          '我要傳揚 傳揚主的名',
+          '誓要得勝在神的國度裡',
+          '我帶著使命向前走',
+          '要喚醒沉睡的中國',
+          '縱然流血的時候',
+          '我也永遠不回頭',
+          '我帶著異象向前走',
+          '要看到宣教的中國',
+          '將福音傳遍世界每個角落'
+        ].join('\n')
+      },
+      open_heavens: {
+        title: '將天敞開',
+        artist: '讚美之泉',
+        lyrics: [
+          '將天敞開', '祢的榮耀降下來',
+          '將天敞開', '祢的同在降下來',
+          '將天敞開', '祢的榮耀降下來',
+          '萬國讚美祢', '耶穌我們高舉祢',
+          '耶穌我們讚美祢', '願榮耀歸於祢'
+        ].join('\n')
+      },
       woyuanyi: {
         title: '我願意',
         artist: '王菲',
@@ -1409,21 +1445,14 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
       } catch (e) {}
-      if (!isProjectionTab) {
-        // 編輯內容或樣式時，不覆蓋投影分頁目前的頁碼
-        broadcastLiveUpdate(false);
-      }
+      // 獨立作業模式：編輯內容、樣式、切換頁面皆不會自動同步至投影分頁，僅點擊「同步樣式與內容」按鈕時才推送
     }
 
     function applyIncomingSync(data) {
       if (!data || data.type !== 'SYNC_STATE' || !data.appState) return;
       const keepIdx = currentIndex;
       appState = data.appState;
-      if (data.includeIndex && typeof data.currentIndex === 'number') {
-        currentIndex = data.currentIndex;
-      } else {
-        currentIndex = keepIdx;
-      }
+      currentIndex = keepIdx;
       applyStyles();
       rebuildSlides();
       fitCanvas();
@@ -1443,32 +1472,8 @@
       }
     });
 
-    window.addEventListener('storage', (e) => {
-      if (!isProjectionTab) return;
-      if (e.key === STORAGE_KEY) {
-        // 內容或樣式更新：保留投影分頁原本停在的頁碼，不跳回
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const keepIdx = currentIndex;
-            appState = JSON.parse(raw);
-            currentIndex = keepIdx;
-            applyStyles();
-            rebuildSlides();
-            fitCanvas();
-          }
-        } catch (err) {}
-      } else if (e.key === STORAGE_KEY + '_idx') {
-        // 只有明確換頁時才同步頁碼
-        try {
-          const idxRaw = localStorage.getItem(STORAGE_KEY + '_idx');
-          if (idxRaw !== null) {
-            currentIndex = parseInt(idxRaw, 10) || 0;
-            renderCurrentSlide();
-          }
-        } catch (err) {}
-      }
-    });
+    // 移除 localStorage storage 事件自動同步，確保主畫面編輯/儲存不會自動影響已開啟的投影分頁；
+    // 投影分頁僅透過點擊「同步樣式與內容」觸發之 BroadcastChannel / postMessage 接收更新。
 
     function switchMode(mode) {
       appState.mode = mode;
@@ -1822,7 +1827,7 @@
       appState.scripture.verses.forEach((v, idx) => {
         const row = document.createElement('div');
         row.className = 'verse-item' + (idx === currentIndex ? ' active' : '');
-        row.onclick = () => { currentIndex = idx; renderVerseList(); syncActiveVerseEditor(); renderCurrentSlide(); if (!isProjectionTab) { try { localStorage.setItem(STORAGE_KEY + '_idx', String(currentIndex)); } catch (e) {} broadcastLiveUpdate(true); } };
+        row.onclick = () => { currentIndex = idx; renderVerseList(); syncActiveVerseEditor(); renderCurrentSlide(); /* 預覽畫面換頁獨立作業，不同步至投影分頁 */ };
 
         const label = document.createElement('span');
         label.className = 'verse-item-title';
@@ -2013,10 +2018,7 @@
       currentIndex = (currentIndex + 1) % slides.length;
       if (!isProjectionTab && appState.mode === 'scripture') { renderVerseList(); syncActiveVerseEditor(); }
       renderCurrentSlide();
-      if (!isProjectionTab) {
-        try { localStorage.setItem(STORAGE_KEY + '_idx', String(currentIndex)); } catch (e) {}
-        broadcastLiveUpdate(true);
-      }
+      // 預覽畫面上下頁調整為獨立作業，不同步至投影分頁
     }
 
     function prevSlide() {
@@ -2024,10 +2026,7 @@
       currentIndex = (currentIndex - 1 + slides.length) % slides.length;
       if (!isProjectionTab && appState.mode === 'scripture') { renderVerseList(); syncActiveVerseEditor(); }
       renderCurrentSlide();
-      if (!isProjectionTab) {
-        try { localStorage.setItem(STORAGE_KEY + '_idx', String(currentIndex)); } catch (e) {}
-        broadcastLiveUpdate(true);
-      }
+      // 預覽畫面上下頁調整為獨立作業，不同步至投影分頁
     }
 
     function openProjectionTab() {
